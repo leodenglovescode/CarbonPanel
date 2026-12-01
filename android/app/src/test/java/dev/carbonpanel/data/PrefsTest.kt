@@ -6,6 +6,28 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class PrefsTest {
+    @Test fun reorderingPersistsWithoutChangingActiveServerOrCredentials() {
+        val storage = memoryPrefs()
+        val prefs = Prefs(storage, "one")
+        for (id in listOf("one", "two", "three")) {
+            prefs.forServer(id).apply {
+                token = "token-$id"
+                setPinnedCert("host", "pin-$id")
+                saveServer()
+            }
+        }
+        prefs.activate("two")
+        prefs.reorderServers(listOf("three", "one", "two"))
+        val reopened = Prefs(storage, "two")
+        assertEquals(listOf("three", "one", "two"), reopened.servers.map { it.id })
+        assertEquals("two", reopened.activeServerId)
+        assertEquals("token-two", reopened.token)
+        assertEquals("pin-two", reopened.pinnedCert("host"))
+        // A stale drag must neither lose newly added servers nor introduce duplicates.
+        reopened.reorderServers(listOf("one", "unknown", "one"))
+        assertEquals(listOf("one", "three", "two"), reopened.servers.map { it.id })
+    }
+
     @Test fun legacyPairingMigratesOnceIncludingPinsAndWidgetChoices() {
         val storage = memoryPrefs(mapOf(
             "token" to "secret", "endpoints" to "https://192.168.1.1",

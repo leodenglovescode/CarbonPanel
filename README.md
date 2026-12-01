@@ -73,6 +73,9 @@ Download the APK from [GitHub Releases](https://github.com/leodenglovescode/Carb
 To connect, open **Settings → Account & security → Paired Devices** in the web
 panel and scan the pairing QR code with the Android app. Pairing supports
 HTTPS endpoints and binds the installer's self-signed certificate to the device.
+Pairings stay valid until revoked in Paired Devices by default. An optional
+`DEVICE_TOKEN_EXPIRE_DAYS` setting can limit new pairings; existing tokens keep
+their original expiry and expired pairings need a fresh QR scan.
 
 The native app supports multiple servers, monitoring widgets, file previews,
 and downloads through Android's save picker. Server backgrounds are shared
@@ -129,6 +132,7 @@ and initial credentials.
 | `APP_PORT` | `8787` | Installer setting for the nginx HTTPS port |
 | `COOKIE_SECURE` | `true` (installer), `false` (development) | Require HTTPS for session cookies |
 | `TLS_CERT_FILE` | Unset in development | PEM certificate used to bind Android pairing to the server's TLS certificate |
+| `DEVICE_TOKEN_EXPIRE_DAYS` | `0` | Android pairing lifetime: `0` means until revoked; positive values expire new pairings after that many days |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./carbonpanel.db` | Database connection string |
 | `METRICS_INTERVAL_SECONDS` | `2.0` | Metrics collection interval |
 | `PROCESS_LIMIT` | `25` | Maximum processes displayed |
@@ -150,6 +154,11 @@ exits or Ctrl+C is pressed. HTTP is available for development; installed panels
 use HTTPS.
 
 Other commands: `make backend`, `make frontend`, `make lint`.
+
+## FAQ
+
+See the [frequently asked questions](docs/faq.md) for Android pairing, server
+ordering, live previews, and passkey sign-in.
 
 ## Technical documentation
 
