@@ -53,6 +53,13 @@ class Prefs internal constructor(
         if (name.isNotBlank()) forServer(id).serverName = name.trim()
     }
 
+    fun reorderServers(ids: List<String>) {
+        val saved = servers.map { it.id }
+        // Ignore stale/unknown IDs and retain any servers added since the drag began.
+        val ordered = ids.filter { it in saved }.distinct() + saved.filter { it !in ids }
+        prefs.edit().putString("servers", ordered.joinToString("\n")).commit()
+    }
+
     fun removeServer(id: String) {
         val remaining = servers.map { it.id }.filterNot { it == id }
         val editor = prefs.edit().putString("servers", remaining.joinToString("\n"))

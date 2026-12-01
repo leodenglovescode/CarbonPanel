@@ -191,6 +191,7 @@ private fun CarbonPanelRoot() {
                                 viewModel = serversViewModel,
                                 onSelect = { open(it) },
                                 onSettings = { appSettings = true },
+                                onReorder = { Prefs.get(context).reorderServers(it); reload() },
                             )
                             else -> MainScaffold(
                                 viewModel = panelViewModel,

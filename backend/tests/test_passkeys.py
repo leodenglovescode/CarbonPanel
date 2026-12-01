@@ -13,6 +13,8 @@ from webauthn.helpers import bytes_to_base64url
 from app.api import auth, passkeys
 from app.core import brute_force
 from app.core.security import hash_password
+from app.core.security import decode_token
+from app.config import settings
 from app.database import get_db
 from app.models.device import Device
 
@@ -339,6 +341,10 @@ async def test_passkey_enrollment_login_replay_and_removal():
         result = await client.post("/auth/passkey/login/complete", json=payload)
         assert result.status_code == 200, result.text
         assert "httponly" in result.headers["set-cookie"].lower()
+        # Permanent Android pairings must not make passkey browser sessions permanent.
+        session = decode_token(client.cookies.get(settings.cookie_name))
+        assert session["exp"] > session["iat"]
+        assert abs(session["exp"] - session["iat"] - settings.access_token_expire_minutes * 60) <= 1
         assert (await client.get("/auth/me")).json()["id"] == "user-id"
         assert (await client.post("/auth/passkey/login/complete", json=payload)).status_code == 401
         denied = await client.request(

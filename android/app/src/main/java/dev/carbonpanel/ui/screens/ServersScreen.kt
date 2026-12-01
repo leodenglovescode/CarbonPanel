@@ -2,9 +2,12 @@ package dev.carbonpanel.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -16,8 +19,17 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carbonpanel.data.SavedServer
 import dev.carbonpanel.ui.ServerPreview
@@ -27,11 +39,80 @@ import dev.carbonpanel.ui.components.LocalizedText as Text
 import dev.carbonpanel.ui.theme.Info
 
 @Composable
-fun ServersScreen(servers: List<SavedServer>, viewModel: ServersViewModel, onSelect: (String) -> Unit, onSettings: () -> Unit) {
+fun ServersScreen(servers: List<SavedServer>, viewModel: ServersViewModel, onSelect: (String) -> Unit,
+    onSettings: () -> Unit, onReorder: (List<String>) -> Unit) {
     val previews by viewModel.previews.collectAsStateWithLifecycle()
-    LaunchedEffect(servers.map { it.id }) { viewModel.setServers(servers.map { it.id }) }
+    // Reordering must not cancel in-flight previews or blank the gauges.
+    LaunchedEffect(servers.map { it.id }.toSet()) { viewModel.setServers(servers.map { it.id }) }
+    val listState = rememberLazyListState()
+    var ordered by remember(servers) { mutableStateOf(servers) }
+    var draggedId by remember { mutableStateOf<String?>(null) }
+    var dragTop by remember { mutableFloatStateOf(0f) }
+    var dragHeight by remember { mutableIntStateOf(0) }
+    val haptics = LocalHapticFeedback.current
+    val edge = with(LocalDensity.current) { 64.dp.toPx() }
+    val scrollStep = with(LocalDensity.current) { 12.dp.toPx() }
+    val currentOnReorder by rememberUpdatedState(onReorder)
+
+    fun moveDraggedCard() {
+        val id = draggedId ?: return
+        val center = dragTop + dragHeight / 2f
+        val target = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+            it.key != id && ordered.any { server -> server.id == it.key } &&
+                center >= it.offset && center <= it.offset + it.size
+        } ?: return
+        val from = ordered.indexOfFirst { it.id == id }
+        val to = ordered.indexOfFirst { it.id == target.key }
+        if (from >= 0 && to >= 0) ordered = ordered.toMutableList().apply { add(to, removeAt(from)) }
+    }
+    val currentMove by rememberUpdatedState(::moveDraggedCard)
+    LaunchedEffect(draggedId) {
+        while (draggedId != null) {
+            withFrameNanos { }
+            val layout = listState.layoutInfo
+            val scroll = when {
+                dragTop < edge -> -scrollStep
+                dragTop + dragHeight > layout.viewportEndOffset - edge -> scrollStep
+                else -> 0f
+            }
+            if (scroll != 0f) {
+                listState.scrollBy(scroll)
+                currentMove()
+            }
+        }
+    }
     LazyColumn(
-        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing),
+        state = listState,
+        userScrollEnabled = draggedId == null,
+        modifier = Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)
+            .pointerInput(servers, listState) {
+                detectDragGesturesAfterLongPress(
+                    onDragStart = { position ->
+                        val item = listState.layoutInfo.visibleItemsInfo.firstOrNull {
+                            position.y >= it.offset && position.y <= it.offset + it.size &&
+                                ordered.any { server -> server.id == it.key }
+                        }
+                        if (item != null && ordered.size > 1) {
+                            draggedId = item.key as String
+                            dragTop = item.offset.toFloat()
+                            dragHeight = item.size
+                            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
+                    },
+                    onDrag = { change, amount ->
+                        if (draggedId != null) {
+                            change.consume()
+                            dragTop += amount.y
+                            moveDraggedCard()
+                        }
+                    },
+                    onDragEnd = {
+                        if (draggedId != null) currentOnReorder(ordered.map { it.id })
+                        draggedId = null
+                    },
+                    onDragCancel = { draggedId = null; ordered = servers },
+                )
+            },
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -47,8 +128,30 @@ fun ServersScreen(servers: List<SavedServer>, viewModel: ServersViewModel, onSel
                 }
             }
         }
-        items(servers, key = { it.id }) { server -> ServerCard(server, previews[server.id]) { onSelect(server.id) } }
-        item { MonoText("Live previews refresh every 15 seconds while this screen is open.") }
+        items(ordered, key = { it.id }) { server ->
+            val dragging = draggedId == server.id
+            val upLabel = localizeUiText("Move up")
+            val downLabel = localizeUiText("Move down")
+            Box(Modifier.zIndex(if (dragging) 1f else 0f)
+                .graphicsLayer {
+                    translationY = if (dragging) dragTop -
+                        (listState.layoutInfo.visibleItemsInfo.firstOrNull { it.key == server.id }?.offset ?: 0) else 0f
+                    shadowElevation = if (dragging) 8.dp.toPx() else 0f
+                }.semantics {
+                    customActions = buildList {
+                        val index = ordered.indexOfFirst { it.id == server.id }
+                        fun move(to: Int): Boolean {
+                            ordered = ordered.toMutableList().apply { add(to, removeAt(index)) }
+                            currentOnReorder(ordered.map { it.id })
+                            return true
+                        }
+                        if (index > 0) add(CustomAccessibilityAction(upLabel) { move(index - 1) })
+                        if (index < ordered.lastIndex) add(CustomAccessibilityAction(downLabel) { move(index + 1) })
+                    }
+                }) {
+                ServerCard(server, previews[server.id]) { onSelect(server.id) }
+            }
+        }
     }
 }
 

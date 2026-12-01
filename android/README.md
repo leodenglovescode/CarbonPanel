@@ -24,8 +24,9 @@ panel:
 2. Re-enter the current password and, when enabled, the current TOTP code.
 3. Select one or more HTTPS server addresses and generate the QR.
 4. Scan the QR in the Android app.
-5. The app exchanges the five-minute, single-use code for a 90-day bearer
-   token represented by a revocable device row.
+5. The app exchanges the five-minute, single-use code for a bearer token
+   represented by a revocable device row. New pairings remain valid until
+   revoked by default; `DEVICE_TOKEN_EXPIRE_DAYS` can opt into automatic expiry.
 
 The QR contains compact fields for its version, one-time code, endpoint list,
 server name, optional SHA-256 TLS certificate fingerprint, and the hosts to
@@ -42,6 +43,8 @@ launch shows a picker with each server's name, HTTPS addresses, and account.
 The picker shows circular CPU, memory, and storage gauges, connection status,
 and uptime; previews refresh every 15 seconds while visible. Each card has
 one **Open** action. Use **Servers** in the top bar to return to the picker.
+Touch and hold a server card, then drag to rearrange the picker. The order
+is saved on this phone. Accessibility actions also allow moving cards up or down.
 
 The gear button opens **App settings**: shared appearance, polling and widget
 preferences, plus adding, renaming, and removing saved servers. Per-server

@@ -315,7 +315,10 @@ async def claim_pairing(
 
     device_name = (body.device_name or "").strip() or "Android device"
     expires_minutes = settings.device_token_expire_days * 24 * 60
-    expires_at = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
+    expires_at = (
+        datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
+        if expires_minutes else None
+    )
 
     jti = str(uuid.uuid4())
     token = create_access_token(
@@ -323,6 +326,7 @@ async def claim_pairing(
         username=user.username,
         jti=jti,
         expires_minutes=expires_minutes,
+        non_expiring=expires_at is None,
     )
 
     db.add(Device(
@@ -332,7 +336,7 @@ async def claim_pairing(
         kind="android",
         ip_address=ip,
         user_agent=request.headers.get("user-agent"),
-        expires_at=expires_at.replace(tzinfo=None),
+        expires_at=expires_at.replace(tzinfo=None) if expires_at else None,
     ))
     await db.commit()
 
@@ -341,6 +345,8 @@ async def claim_pairing(
     return ClaimResponse(
         token=token,
         username=user.username,
-        expires_at=expires_at,
+        # Released Android clients require a string here (and otherwise ignore
+        # it). Keep that wire format; the JWT omits exp and the DB stores NULL.
+        expires_at=expires_at or datetime.max.replace(tzinfo=timezone.utc),
         server_name=network_endpoints.server_name(),
     )

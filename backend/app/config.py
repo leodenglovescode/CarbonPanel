@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -11,11 +11,9 @@ class Settings(BaseSettings):
     algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 480  # 8 hours
     totp_session_expire_minutes: int = 5
-    # Paired native clients (Android) can't silently re-auth the way a browser
-    # can — re-pairing means physically scanning a QR again — so their tokens
-    # long outlive a browser session. Safe because pairing issues a jti that
-    # can be revoked from Settings at any time.
-    device_token_expire_days: int = 90
+    # Paired phones stay trusted until revoked. Set a positive number to opt
+    # into expiry for newly issued tokens; 0 means no automatic expiry.
+    device_token_expire_days: int = Field(default=0, ge=0)
     # Single-use pairing codes are short-lived by design: the window between
     # generating the QR and scanning it is seconds, not minutes.
     pairing_code_expire_minutes: int = 5

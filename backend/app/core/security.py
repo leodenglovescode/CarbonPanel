@@ -30,17 +30,21 @@ def create_access_token(
     scope: str = "full",
     expires_minutes: int | None = None,
     jti: str | None = None,
+    *,
+    non_expiring: bool = False,
 ) -> str:
     if expires_minutes is None:
         expires_minutes = settings.access_token_expire_minutes
-    expire = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
     payload = {
         "sub": user_id,
         "username": username,
         "scope": scope,
-        "exp": expire,
         "iat": datetime.now(timezone.utc),
     }
+    # Only QR-paired device tokens explicitly opt out. Browser and temporary
+    # authentication tokens retain their normal expiry.
+    if not non_expiring:
+        payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
     if scope == "full":
         payload["jti"] = jti or str(uuid.uuid4())
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
