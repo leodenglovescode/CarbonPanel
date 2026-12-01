@@ -1,8 +1,12 @@
-# F-Droid submission preparation
+# F-Droid distribution and updates
 
-Submission preparation. A public metadata fork exists at
-https://gitlab.com/leodenglovescode/fdroiddata. A [merge request](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56044) is open, and
-[v1.6.0](https://github.com/leodenglovescode/CarbonPanel/releases/tag/v1.6.0) is published. CarbonPanel source remains on GitHub.
+CarbonPanel is included in [F-Droid](https://f-droid.org/packages/dev.carbonpanel/).
+As checked on 2026-12-01, its published version is 1.7.0 / 10700.
+The [upstream recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/dev.carbonpanel.yml)
+is configured for automatic updates. The local recipe mirrors that accepted
+configuration; it is a reference snapshot, not an independently published feed.
+The original [inclusion request](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56044)
+and [verification evidence](../docs/android-reproducibility.md) are historical records.
 
 ## Updates after inclusion
 
@@ -17,9 +21,17 @@ Version v%v` selects that version's Git tag. Its reusable prebuild writes
 do not retain the first release's version. This uses F-Droid's update machinery;
 no GitLab token or cross-repository publishing bot is needed in GitHub Actions.
 
-Prerequisite: the first approved Android release must contain the metadata asset.
-It is not present on v1.5.0. The update URL cannot work until such a release exists.
-F-Droid controls its build checks, review, and publication schedule.
+For ordinary updates, publish the next GitHub release through the existing Android
+workflow. No new-app inclusion request or routine manual metadata merge request is
+needed. F-Droid detects the version feed, adds a build entry, builds the tagged source,
+and verifies it against the matching upstream-signed APK before publishing.
+
+Allow time for F-Droid's detection, build, verification, and publication cycle;
+publication is not immediate and there is no guaranteed completion time. Track the
+[recipe](https://gitlab.com/fdroid/fdroiddata/-/blob/master/metadata/dev.carbonpanel.yml)
+and [build monitor](https://monitor.f-droid.org/?q=dev.carbonpanel). If build requirements,
+repository location, signing identity, or version-feed format change, the recipe
+may need a separate fix. Preserve the existing signing identity and version feed.
 
 ## Building unsigned
 
@@ -32,7 +44,7 @@ cd android
 produces an unsigned APK. GitHub builds keep their existing signing configuration.
 Encrypted Google Play dependency metadata is disabled for all builds.
 
-## Submission process
+## Original submission process (historical)
 
 1. Review `docs/fdroid-submission-draft.md`, listing copy, and icon.
 2. Review the six real-emulator screenshots in `fastlane/metadata/android/en-US/images/phoneScreenshots/`
@@ -104,10 +116,10 @@ https://f-droid.org/docs/Reproducible_Builds/.
 
 ## Matching CI recipe validation
 
-The Gradle project lives in `android/`, while its APK is produced by the `app`
-module. Keep the explicit recipe `output` path
-`app/build/outputs/apk/release/app-release-unsigned.apk`; automatic discovery from
-the parent project does not find it.
+The accepted recipe builds from `subdir: android/app`, allowing standard APK
+discovery, and writes version properties to `../gradle.properties`. The original
+submission instead built from `android/` with an explicit `output` path. Keep the
+local reference aligned with the accepted upstream recipe when investigating builds.
 
 Run `fdroid rewritemeta` using the same YAML library as CI. The 2026-11-06 CI image
 uses `ruamel.yaml 0.18.10`; version 0.17.21 formats long scalar fields differently.

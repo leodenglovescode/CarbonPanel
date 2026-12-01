@@ -38,6 +38,11 @@ effect immediately for request/response calls and open streams.
 
 ## Multiple servers
 
+An optional **Biometric app lock** is available in **App settings → Security**.
+It requires Android authentication on entry and after backgrounding, with the
+device screen-lock credential as a fallback. It applies to all saved servers,
+blocks screenshots while enabled, and leaves home-screen widgets independent.
+
 With one saved server, launch opens its overview directly. With two or more,
 launch shows a picker with each server's name, HTTPS addresses, and account.
 The picker shows circular CPU, memory, and storage gauges, connection status,

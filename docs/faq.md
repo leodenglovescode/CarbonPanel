@@ -1,5 +1,17 @@
 # Frequently asked questions
 
+## How do Android updates reach F-Droid?
+
+CarbonPanel is already included in F-Droid. Its recipe automatically checks the
+version feed attached to successful GitHub Android releases, selects the matching
+source tag, and builds and verifies the APK against the upstream signature.
+Ordinary updates do not need another new-app inclusion request.
+
+Detection and publication take time; allow for F-Droid's build and verification
+cycle. A build failure or a change to the build recipe can require maintainer
+attention. See the [F-Droid listing](https://f-droid.org/packages/dev.carbonpanel/)
+and [developer update guidance](https://f-droid.org/docs/FAQ_-_App_Developers/#do-i-need-to-tell-you-when-i-update).
+
 ## How do I rearrange servers in the Android app?
 
 Touch and hold a server card in the server picker, then drag it to its new
@@ -21,6 +33,20 @@ automatic expiry; a positive number sets the lifetime of new pairings in days.
 Existing tokens keep the expiry they were issued with. Updating the server
 or app does not renew an expired token. Generate a fresh QR in the web panel
 under **Settings → Paired Devices**, then pair the phone again.
+
+## Can I require biometrics to open the Android app?
+
+Enable **Biometric app lock** in the phone's **App settings → Security**.
+It is off by default and applies to all saved servers on that phone. Enabling
+or disabling it requires Android authentication. Set up a strong fingerprint
+or face unlock method in Android settings before enabling it.
+
+The app locks when it goes into the background and on every fresh launch.
+Use the device PIN, pattern, or password if biometrics are unavailable.
+Screenshots and recent-app previews are blocked while the setting is enabled.
+
+This is a local app lock, separate from server TOTP or browser passkeys.
+Home-screen widgets still show readings and refresh without opening the app.
 
 ## How do I disconnect a lost phone?
 

@@ -15,15 +15,14 @@ Binaries:
   https://github.com/leodenglovescode/CarbonPanel/releases/download/v%v/carbonpanel-v%v.apk
 
 Builds:
-  - versionName: 1.6.0
-    versionCode: 10600
-    commit: 552ba971d1988dde3dded060db09bc2c7a2afe95
-    subdir: android
+  - versionName: 1.7.0
+    versionCode: 10700
+    commit: 5f598e18e87c7906933530e54b0f215000bc3bb0
+    subdir: android/app
     gradle:
       - yes
-    output: app/build/outputs/apk/release/app-release-unsigned.apk
     prebuild: printf '\ncarbonVersionName=%s\ncarbonVersionCode=%s\n' '$$VERSION$$'
-      '$$VERCODE$$' >> gradle.properties
+      '$$VERCODE$$' >> ../gradle.properties
     gradleprops:
       - carbonUnsigned=true
 
@@ -33,5 +32,5 @@ AutoUpdateMode: Version v%v
 UpdateCheckMode: HTTP
 UpdateCheckData: 
   https://github.com/leodenglovescode/CarbonPanel/releases/latest/download/carbonpanel-version.json|"versionCode":\s*(\d+)|.|"versionName":\s*"([0-9]+\.[0-9]+\.[0-9]+)"
-CurrentVersion: 1.6.0
-CurrentVersionCode: 10600
+CurrentVersion: 1.7.0
+CurrentVersionCode: 10700

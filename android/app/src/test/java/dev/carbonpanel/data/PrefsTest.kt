@@ -6,6 +6,22 @@ import org.junit.Test
 import java.lang.reflect.Proxy
 
 class PrefsTest {
+    @Test fun biometricLockIsOptionalAndSharedAcrossServers() {
+        val storage = memoryPrefs()
+        val first = Prefs(storage, "one")
+        assertFalse(first.biometricLockEnabled)
+        first.saveServer()
+        first.biometricLockEnabled = true
+        val second = first.forServer("two")
+        second.saveServer()
+        assertTrue(second.biometricLockEnabled)
+        first.removeServer("one")
+        second.removeServer("two")
+        assertTrue(Prefs(storage, "unpaired").biometricLockEnabled)
+        second.biometricLockEnabled = false
+        assertFalse(first.biometricLockEnabled)
+    }
+
     @Test fun reorderingPersistsWithoutChangingActiveServerOrCredentials() {
         val storage = memoryPrefs()
         val prefs = Prefs(storage, "one")

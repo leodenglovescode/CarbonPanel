@@ -80,6 +80,8 @@ their original expiry and expired pairings need a fresh QR scan.
 The native app supports multiple servers, monitoring widgets, file previews,
 and downloads through Android's save picker. Server backgrounds are shared
 with the panel; the server chooser background is configured locally in the app.
+Long-press and drag server cards to save their order. An optional biometric app
+lock is available in App settings, with the device screen-lock credential as a fallback.
 
 ![Android app screenshots using demo data](assets/store/screenshots/contact-sheet.png)
 

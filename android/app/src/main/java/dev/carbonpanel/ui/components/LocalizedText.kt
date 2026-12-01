@@ -84,6 +84,18 @@ fun localizeUiText(text: String): String {
 }
 
 private val ZH_TEXT = mapOf(
+    "Security" to "安全",
+    "Biometric app lock" to "生物识别应用锁",
+    "Set up fingerprint or face unlock in Android settings first." to "请先在 Android 设置中设置指纹或面部解锁。",
+    "Unlock CarbonPanel" to "解锁 CarbonPanel",
+    "Enable biometric app lock" to "启用生物识别应用锁",
+    "Disable biometric app lock" to "关闭生物识别应用锁",
+    "CarbonPanel locked" to "CarbonPanel 已锁定",
+    "Unlock" to "解锁",
+    "Use device PIN" to "使用设备锁屏密码",
+    "Authentication cancelled" to "验证已取消",
+    "Device authentication is unavailable" to "设备身份验证不可用",
+    "Could not save app lock setting" to "无法保存应用锁设置",
     "App settings" to "应用设置",
     "Server settings" to "服务器设置",
     "Your infrastructure, at a glance" to "基础设施，一目了然",

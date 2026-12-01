@@ -1,0 +1,1 @@
+Added an optional biometric app lock in App settings, with device PIN fallback and automatic locking after backgrounding. Long-press and drag server cards to save your preferred order. Removed extra helper text from the server picker. New pairings stay valid until revoked by default when using the updated server; existing expired pairings require a new QR scan.

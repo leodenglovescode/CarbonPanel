@@ -130,6 +130,11 @@ class Prefs internal constructor(
         get() = prefs.getBoolean(scoped("files_grid"), false)
         set(value) = prefs.edit().putBoolean(scoped("files_grid"), value).apply()
 
+    /** App-wide, independent of the currently selected or paired servers. */
+    var biometricLockEnabled: Boolean
+        get() = prefs.getBoolean("biometric_lock_enabled", false)
+        set(value) { check(prefs.edit().putBoolean("biometric_lock_enabled", value).commit()) }
+
     var token: String?
         get() = prefs.getString(scoped(KEY_TOKEN), null)
         set(v) = prefs.edit().putString(scoped(KEY_TOKEN), v).apply()
