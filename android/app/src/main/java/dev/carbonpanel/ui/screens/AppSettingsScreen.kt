@@ -43,10 +43,12 @@ import dev.carbonpanel.ui.components.*
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import dev.carbonpanel.ui.theme.AccentChoice
 import dev.carbonpanel.ui.theme.ThemeMode
+import dev.carbonpanel.security.AppLock
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun AppSettingsScreen(
+    appLock: AppLock,
     viewModel: PanelViewModel,
     servers: List<SavedServer>,
     activeServerId: String?,
@@ -104,6 +106,22 @@ fun AppSettingsScreen(
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { SectionLabel("Security") }
+            item {
+                PanelCard(Modifier.fillMaxWidth()) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Biometric app lock", style = MaterialTheme.typography.bodySmall,
+                            modifier = Modifier.weight(1f))
+                        Switch(checked = appLock.enabled,
+                            enabled = !appLock.busy && (appLock.enabled || appLock.canEnable),
+                            onCheckedChange = appLock::setEnabled)
+                    }
+                    if (!appLock.enabled && !appLock.canEnable) {
+                        MonoText("Set up fingerprint or face unlock in Android settings first.")
+                    }
+                    appLock.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                }
+            }
             item { SectionLabel("Appearance") }
             item {
                 PanelCard(Modifier.fillMaxWidth()) {

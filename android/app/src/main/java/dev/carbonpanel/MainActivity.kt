@@ -11,7 +11,8 @@ import androidx.compose.material3.TextButton
 import dev.carbonpanel.net.ApiClient
 import dev.carbonpanel.widget.WidgetBridge
 import dev.carbonpanel.pairing.PairState
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
+import dev.carbonpanel.security.AppLock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.activity.compose.setContent
@@ -49,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -71,10 +73,13 @@ import dev.carbonpanel.ui.screens.*
 import dev.carbonpanel.ui.theme.CarbonTheme
 import dev.carbonpanel.widget.StatusWidgetWorker
 
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
+    private lateinit var appLock: AppLock
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        appLock = AppLock(this)
 
         // Opening the app is the strongest signal that its numbers are about
         // to be looked at, and the widget refreshes on a 30-minute cadence.
@@ -83,12 +88,26 @@ class MainActivity : ComponentActivity() {
         // the claim path triggers its own refresh once a token exists.
         if (Prefs.get(this).isPaired) StatusWidgetWorker.refreshNow(this)
 
-        setContent { CarbonPanelRoot() }
+        setContent {
+            val navigationState = rememberSaveableStateHolder()
+            if (appLock.locked) AppLockedScreen(appLock)
+            else navigationState.SaveableStateProvider("unlocked-content") { CarbonPanelRoot(appLock) }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (::appLock.isInitialized) appLock.resume()
+    }
+
+    override fun onStop() {
+        if (::appLock.isInitialized) appLock.background()
+        super.onStop()
     }
 }
 
 @Composable
-private fun CarbonPanelRoot() {
+private fun CarbonPanelRoot(appLock: AppLock) {
     val pairingViewModel: PairingViewModel = viewModel()
     val serversViewModel: ServersViewModel = viewModel()
     val context = LocalContext.current
@@ -172,6 +191,7 @@ private fun CarbonPanelRoot() {
                                 ) { Text("Cancel") }
                             }
                             appSettings -> AppSettingsScreen(
+                                appLock = appLock,
                                 viewModel = panelViewModel,
                                 servers = servers,
                                 activeServerId = Prefs.get(context).activeServerId,
