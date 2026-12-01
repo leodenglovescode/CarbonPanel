@@ -17,7 +17,9 @@ Monitor CPU, memory, GPU, disks, network traffic, and processes from a web
 browser or the native Android app. Manage services and sites, browse files,
 and install panel updates from the web interface.
 
-<img width="1279" height="634" alt="CarbonPanel dashboard" src="https://github.com/user-attachments/assets/b37ce570-fb52-4935-8827-30ce5b3d1d16" />
+![CarbonPanel demo dashboard with fictional server data and placeholder quick links](assets/screenshots/carbonpanel-web-demo.png)
+
+*Released web interface with simulated metrics, storage, and placeholder links. Frosted panels over an original sample space background; no live server data or third-party project icons.*
 
 ## Install
 
