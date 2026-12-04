@@ -27,7 +27,7 @@ The native installer sets up CarbonPanel with nginx and a systemd or SysV
 service. Requires root, Debian/Ubuntu, Python 3.11+, and Node.js 18+.
 
 ```bash
-curl -fsSL https://carbonpanel.leodeng.dev/install.sh | sudo bash
+curl -fsSL https://carbonpanel.org/install.sh | sudo bash
 ```
 
 When already logged in as root, omit `sudo`.
