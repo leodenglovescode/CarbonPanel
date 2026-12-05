@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -79,7 +81,7 @@ fun ServicesScreen(viewModel: PanelViewModel) {
         onRefresh = { viewModel.loadServices(refresh = true) },
         emptyTitle = if (query.isNotBlank()) "No matches" else "Nothing to show",
         emptyDetail = when {
-            query.isNotBlank() -> "No unit matches \"$query\"."
+            query.isNotBlank() -> stringResource(R.string.ui_fmt_no_unit_matches, query)
             kind == UnitKind.Timers -> "No timers found in this scope."
             !showAll -> "Star the units you care about in the web panel, or show all."
             else -> null
@@ -104,8 +106,8 @@ fun ServicesScreen(viewModel: PanelViewModel) {
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         SectionLabel(
-                            if (showAll) "ALL UNITS · ${filtered.size}"
-                            else "STARRED · ${filtered.size}",
+                            if (showAll) stringResource(R.string.ui_fmt_all_units_count, filtered.size)
+                            else stringResource(R.string.ui_fmt_starred_count, filtered.size),
                         )
                         TextButton(onClick = { viewModel.toggleShowAllServices() }) {
                             Text(if (showAll) "Show starred" else "Show all")
@@ -173,7 +175,7 @@ private fun ServiceRow(
             }
         }
 
-        service.uptime?.takeIf { it.isNotBlank() }?.let { MonoText("Since $it") }
+        service.uptime?.takeIf { it.isNotBlank() }?.let { MonoText(stringResource(R.string.ui_fmt_since, it)) }
 
         // Actions and the autostart toggle are on separate rows. Sharing one
         // row squeezed the label against the Switch, and forcing the Switch

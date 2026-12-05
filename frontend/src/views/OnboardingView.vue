@@ -12,46 +12,45 @@
           :class="['step-dot', { active: i === step, done: i < step }]"
         />
       </div>
-      <p class="step-label">Step {{ step + 1 }} of {{ STEPS.length }} — {{ STEPS[step].title }}</p>
+      <p class="step-label">{{ t('ui.step') }} {{ t('ui.count_of', { count: step + 1 }) }} {{ STEPS.length }} — {{ STEPS[step].title }}</p>
 
       <!-- Step 0: Welcome -->
       <div v-if="step === 0" class="step-panel">
-        <h1 class="step-heading">Welcome to CarbonPanel 👋</h1>
+        <h1 class="step-heading">{{ t('ui.welcome_to_carbonpanel') }}</h1>
         <p class="step-desc">
-          You're logged in with the credentials generated at install time. Let's spend a minute
-          locking your account down before you head to the dashboard.
+          {{ t('ui.you_re_logged_in_with_the_credentials_generated_at') }}
         </p>
         <div class="step-actions">
           <BaseButton variant="primary" style="width:100%; justify-content:center" @click="next">
-            Get started
+            {{ t('ui.get_started') }}
           </BaseButton>
         </div>
       </div>
 
       <!-- Step 1: Secure account -->
       <form v-else-if="step === 1" class="step-panel" @submit.prevent="saveAccount">
-        <h1 class="step-heading">Secure your account</h1>
-        <p class="step-desc">Set a password only you know. You can change your username here too.</p>
+        <h1 class="step-heading">{{ t('ui.secure_your_account') }}</h1>
+        <p class="step-desc">{{ t('ui.set_a_password_only_you_know_you_can_change') }}</p>
 
         <BaseInput
           v-model="currentPassword"
-          label="Current password"
+          :label="t('ui.current_password')"
           id="ob-current-password"
           type="password"
-          placeholder="the one from first-install.txt"
+          :placeholder="t('ui.the_one_from_first_install_txt')"
           autocomplete="current-password"
           autofocus
         />
         <BaseInput
           v-model="newUsername"
-          label="New username (optional)"
+          :label="t('ui.new_username_optional')"
           id="ob-new-username"
           :placeholder="auth.user?.username || 'admin'"
           autocomplete="username"
         />
         <BaseInput
           v-model="newPassword"
-          label="New password"
+          :label="t('ui.new_password')"
           id="ob-new-password"
           type="password"
           placeholder="••••••••"
@@ -59,7 +58,7 @@
         />
         <BaseInput
           v-model="confirmPassword"
-          label="Confirm new password"
+          :label="t('ui.confirm_new_password')"
           id="ob-confirm-password"
           type="password"
           placeholder="••••••••"
@@ -68,46 +67,46 @@
         <p v-if="accountError" class="error-msg">{{ accountError }}</p>
 
         <div class="step-actions">
-          <button type="button" class="skip-btn" @click="next">Skip for now</button>
+          <button type="button" class="skip-btn" @click="next">{{ t('ui.skip_for_now') }}</button>
           <BaseButton variant="primary" :disabled="accountLoading" style="flex:1; justify-content:center">
-            {{ accountLoading ? 'Saving…' : 'Save & continue' }}
+            {{ accountLoading ? t('settings.saving') : t('ui.save_continue') }}
           </BaseButton>
         </div>
       </form>
 
       <!-- Step 2: 2FA -->
       <div v-else-if="step === 2" class="step-panel">
-        <h1 class="step-heading">Two-factor authentication</h1>
-        <p class="step-desc">Add a TOTP authenticator app (Google Authenticator, Authy, etc.) as a second factor.</p>
+        <h1 class="step-heading">{{ t('ui.two_factor_authentication') }}</h1>
+        <p class="step-desc">{{ t('ui.add_a_totp_authenticator_app_google_authenticator_authy_etc') }}</p>
 
         <div v-if="!setupData" class="setup-start">
           <BaseInput
             v-model="totpPassword"
-            label="Current password"
+            :label="t('ui.current_password')"
             id="ob-totp-password"
             type="password"
             autocomplete="current-password"
             required
           />
           <BaseButton variant="ghost" :disabled="setupLoading || !totpPassword" @click="startTotpSetup">
-            {{ setupLoading ? 'Loading…' : 'Set up 2FA' }}
+            {{ setupLoading ? t('ui.loading') : t('ui.set_up_2fa') }}
           </BaseButton>
         </div>
 
         <div v-else class="setup-flow">
           <div class="qr-block">
-            <p class="sub-label">1. Scan with your authenticator app</p>
+            <p class="sub-label">{{ t('ui.1_scan_with_your_authenticator_app') }}</p>
             <canvas ref="qrCanvas" class="qr-canvas" />
             <details class="manual-entry">
-              <summary>Enter key manually</summary>
+              <summary>{{ t('ui.enter_key_manually') }}</summary>
               <code class="secret-key">{{ setupData.secret }}</code>
             </details>
           </div>
           <form class="confirm-form" @submit.prevent="confirmTotp">
-            <p class="sub-label">2. Enter the 6-digit code to confirm</p>
+            <p class="sub-label">{{ t('ui.2_enter_the_6_digit_code_to_confirm') }}</p>
             <BaseInput
               v-model="confirmCode"
-              label="Code"
+              :label="t('ui.code')"
               id="ob-totp-code"
               placeholder="000000"
               inputmode="numeric"
@@ -115,24 +114,24 @@
               autofocus
             />
             <BaseButton variant="primary" :disabled="confirmCode.length !== 6 || totpLoading" style="width:100%; justify-content:center">
-              {{ totpLoading ? 'Verifying…' : 'Enable 2FA' }}
+              {{ totpLoading ? t('ui.verifying') : t('ui.enable_2fa') }}
             </BaseButton>
           </form>
         </div>
         <p v-if="totpError" class="error-msg">{{ totpError }}</p>
 
         <div class="step-actions">
-          <button type="button" class="skip-btn" @click="next">Skip for now</button>
+          <button type="button" class="skip-btn" @click="next">{{ t('ui.skip_for_now') }}</button>
         </div>
       </div>
 
       <!-- Step 3: Done -->
       <div v-else class="step-panel">
-        <h1 class="step-heading">You're all set 🎉</h1>
-        <p class="step-desc">Your account is ready. Head to the dashboard to see your server.</p>
+        <h1 class="step-heading">{{ t('ui.you_re_all_set') }}</h1>
+        <p class="step-desc">{{ t('ui.your_account_is_ready_head_to_the_dashboard_to') }}</p>
         <div class="step-actions">
           <BaseButton variant="primary" :disabled="finishing" style="width:100%; justify-content:center" @click="finish">
-            {{ finishing ? 'Finishing…' : 'Go to dashboard' }}
+            {{ finishing ? t('ui.finishing') : t('ui.go_to_dashboard') }}
           </BaseButton>
         </div>
       </div>
@@ -148,15 +147,19 @@ import { authApi, settingsApi, type TOTPSetupResponse } from '@/api'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import QRCode from 'qrcode'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const router = useRouter()
 const auth = useAuthStore()
 
 const STEPS = [
-  { title: 'Welcome' },
-  { title: 'Secure your account' },
-  { title: 'Two-factor auth' },
-  { title: 'All set' },
+  { title: t('ui.welcome') },
+  { title: t('ui.secure_your_account') },
+  { title: t('ui.two_factor_auth') },
+  { title: t('ui.all_set') },
 ]
 const step = ref(0)
 
@@ -175,19 +178,19 @@ const accountLoading = ref(false)
 async function saveAccount() {
   accountError.value = ''
   if (!currentPassword.value) {
-    accountError.value = 'Enter your current password.'
+    accountError.value = t('ui.enter_your_current_password')
     return
   }
   if (!newUsername.value && !newPassword.value) {
-    accountError.value = 'Set a new username or password, or skip for now.'
+    accountError.value = t('ui.set_a_new_username_or_password_or_skip_for')
     return
   }
   if (newPassword.value && newPassword.value !== confirmPassword.value) {
-    accountError.value = 'Passwords do not match.'
+    accountError.value = t('ui.passwords_do_not_match')
     return
   }
   if (newPassword.value && newPassword.value.length < 8) {
-    accountError.value = 'New password must be at least 8 characters.'
+    accountError.value = t('ui.new_password_must_be_at_least_8_characters')
     return
   }
   accountLoading.value = true
@@ -201,7 +204,7 @@ async function saveAccount() {
     totpPassword.value = newPassword.value || currentPassword.value
     next()
   } catch (e: any) {
-    accountError.value = e.response?.data?.detail || 'Failed to save changes.'
+    accountError.value = e.response?.data?.detail || t('ui.failed_to_save_changes')
   } finally {
     accountLoading.value = false
   }
@@ -239,7 +242,7 @@ async function startTotpSetup() {
       })
     }
   } catch (e: any) {
-    totpError.value = e.response?.data?.detail || 'Failed to start 2FA setup.'
+    totpError.value = e.response?.data?.detail || t('ui.failed_to_start_2fa_setup')
   } finally {
     setupLoading.value = false
   }
@@ -254,7 +257,7 @@ async function confirmTotp() {
     await auth.loadUser()
     next()
   } catch (e: any) {
-    totpError.value = e.response?.data?.detail || 'Invalid code.'
+    totpError.value = e.response?.data?.detail || t('ui.invalid_code_2')
     confirmCode.value = ''
   } finally {
     totpLoading.value = false

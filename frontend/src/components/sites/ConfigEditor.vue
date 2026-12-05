@@ -1,11 +1,11 @@
 <template>
   <div class="config-editor">
     <div class="editor-toolbar">
-      <span class="editor-path">{{ configPath ?? 'No config path set' }}</span>
+      <span class="editor-path">{{ configPath ?? t('ui.no_config_path_set') }}</span>
       <div class="toolbar-actions">
         <span v-if="saveMsg" :class="['save-msg', saveMsg.type]">{{ saveMsg.text }}</span>
         <button class="save-btn" :disabled="!configPath || saving" @click="save">
-          {{ saving ? 'Saving…' : 'Save' }}
+          {{ saving ? t('settings.saving') : t('common.save') }}
         </button>
       </div>
     </div>
@@ -19,13 +19,17 @@
       spellcheck="false"
       :placeholder="loading ? 'Loading…' : ''"
     />
-    <div v-else class="no-config">No config file path configured for this site</div>
+    <div v-else class="no-config">{{ t('ui.no_config_file_path_configured_for_this_site') }}</div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { ref, onMounted, watch } from 'vue'
 import { sitesApi } from '@/api'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ siteId: string; configPath: string | null }>()
 
@@ -43,7 +47,7 @@ async function load() {
     const res = await sitesApi.getConfig(props.siteId)
     content.value = res.data.content
   } catch (e: any) {
-    loadError.value = e.response?.data?.detail || 'Failed to load config'
+    loadError.value = e.response?.data?.detail || t('ui.failed_to_load_config')
   } finally {
     loading.value = false
   }

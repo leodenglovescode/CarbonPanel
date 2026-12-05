@@ -3,18 +3,18 @@
     <div class="toast-stack" aria-live="polite" aria-relevant="additions">
       <TransitionGroup name="toast">
         <div
-          v-for="t in alerts.toasts"
-          :key="t.id"
-          :class="['toast', `toast-${t.level}`]"
-          :role="t.level === 'danger' ? 'alert' : 'status'"
+          v-for="toast in alerts.toasts"
+          :key="toast.id"
+          :class="['toast', `toast-${toast.level}`]"
+          :role="toast.level === 'danger' ? 'alert' : 'status'"
         >
-          <span class="toast-icon">{{ t.level === 'danger' ? '⚠' : t.level === 'info' ? 'i' : '!' }}</span>
-          <span class="toast-msg">{{ t.message }}</span>
+          <span class="toast-icon">{{ toast.level === 'danger' ? '⚠' : toast.level === 'info' ? 'i' : '!' }}</span>
+          <span class="toast-msg">{{ toast.message }}</span>
           <button
             type="button"
             class="toast-close"
-            :aria-label="`Dismiss notification: ${t.message}`"
-            @click="alerts.dismiss(t.id)"
+            :aria-label="t('ui.dismiss_notification_message', { message: toast.message })"
+            @click="alerts.dismiss(toast.id)"
           >✕</button>
         </div>
       </TransitionGroup>
@@ -24,6 +24,10 @@
 
 <script setup lang="ts">
 import { useAlertsStore } from '@/stores/alerts'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 const alerts = useAlertsStore()
 </script>
 
@@ -31,7 +35,7 @@ const alerts = useAlertsStore()
 .toast-stack {
   position: fixed;
   bottom: 20px;
-  right: 20px;
+  inset-inline-end: 20px;
   display: flex;
   flex-direction: column;
   gap: 8px;

@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -55,7 +57,7 @@ fun SessionsScreen(viewModel: PanelViewModel) {
                     Text("${s.user}@${s.tty}", style = MaterialTheme.typography.bodyMedium)
                     MonoText(s.login_time)
                 }
-                MonoText("FROM ${s.from_host.ifBlank { "local" }} · IDLE ${s.idle}")
+                MonoText(stringResource(R.string.ui_fmt_shell_session_details, s.from_host.ifBlank { localizeUiText("local") }, s.idle))
                 if (s.command.isNotBlank()) MonoText(s.command, maxLines = 2)
             }
         }
@@ -108,7 +110,7 @@ fun BookmarksScreen(viewModel: PanelViewModel) {
     deleting?.let { bm ->
         ConfirmDialog(
             title = "Delete bookmark",
-            body = "Remove \"${bm.title}\"?",
+            body = stringResource(R.string.ui_fmt_remove_name, bm.title),
             confirmLabel = "Delete",
             onConfirm = { viewModel.deleteBookmark(bm.id) },
             onDismiss = { deleting = null },
@@ -215,7 +217,7 @@ fun WebhooksScreen(viewModel: PanelViewModel) {
     deleting?.let { wh ->
         ConfirmDialog(
             title = "Delete webhook",
-            body = "Remove \"${wh.label.ifBlank { wh.url }}\"?",
+            body = stringResource(R.string.ui_fmt_remove_name, wh.label.ifBlank { wh.url }),
             confirmLabel = "Delete",
             onConfirm = { viewModel.deleteWebhook(wh.id) },
             onDismiss = { deleting = null },

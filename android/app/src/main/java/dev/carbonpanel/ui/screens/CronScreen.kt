@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -53,7 +55,7 @@ fun CronScreen(viewModel: PanelViewModel) {
     deleting?.let { job ->
         ConfirmDialog(
             title = "Delete job",
-            body = "Delete \"${job.label.ifBlank { job.command }}\"? This removes it from the crontab.",
+            body = stringResource(R.string.ui_fmt_delete_job, job.label.ifBlank { job.command }),
             confirmLabel = "Delete",
             onConfirm = { viewModel.deleteCron(job.id) },
             onDismiss = { deleting = null },

@@ -3,7 +3,7 @@
     <div class="header-left">
       <button
         class="menu-btn"
-        aria-label="Open menu"
+        :aria-label="t('ui.open_menu')"
         aria-controls="app-sidebar"
         :aria-expanded="menuOpen"
         @click="$emit('menu')"
@@ -12,21 +12,25 @@
     </div>
 
     <div class="header-center">
-      <span v-if="system" class="uptime">Up {{ formatUptime(system.uptime_seconds) }}</span>
+      <span v-if="system" class="uptime">{{ t('ui.up') }} {{ formatUptime(system.uptime_seconds) }}</span>
       <span v-if="loadAvg" class="load">
-        Load <span class="mono">{{ loadAvg[0].toFixed(2) }}</span>
+        {{ t('ui.load') }} <span class="mono">{{ loadAvg[0].toFixed(2) }}</span>
         <span class="text-muted"> / {{ loadAvg[1].toFixed(2) }} / {{ loadAvg[2].toFixed(2) }}</span>
       </span>
     </div>
 
     <div class="header-right">
-      <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? 'Live metrics connected' : 'Live metrics reconnecting; HTTP pages may still be available'" />
+      <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? t('ui.live_metrics_connected') : t('ui.live_metrics_reconnecting_http_pages_may_still_be_available')" />
     </div>
   </header>
 </template>
 
 <script setup lang="ts">
 import type { SystemMetrics } from '@/types/metrics'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 defineProps<{
   system?: SystemMetrics

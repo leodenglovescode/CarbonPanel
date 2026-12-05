@@ -32,6 +32,10 @@ import { useThemeStore } from '@/stores/theme'
 import { useBackgroundStore } from '@/stores/background'
 import { useDialogStore } from '@/stores/dialog'
 import { useUserPrefsSync } from '@/composables/useUserPrefsSync'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const UPDATE_PROMPT_STORAGE_KEY = 'cp_update_prompt_version'
 
@@ -72,9 +76,9 @@ async function maybePromptForUpdate() {
     if (localStorage.getItem(UPDATE_PROMPT_STORAGE_KEY) === promptRevision) return
 
     const shouldInstall = await dialog.confirm({
-      title: 'Update available',
-      message: `CarbonPanel ${data.latest_version} is available.\n\nCurrent version: ${data.current_version ?? 'unknown'}\nInstall the update now?`,
-      confirmLabel: 'Install',
+      title: t('ui.update_available'),
+      message: t('ui.carbonpanel_latest_version_is_available_current_version_value_install', { latest_version: data.latest_version, value: data.current_version ?? t('common.unknown') }),
+      confirmLabel: t('ui.install'),
     })
 
     if (!shouldInstall) {

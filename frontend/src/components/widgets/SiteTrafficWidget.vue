@@ -1,26 +1,26 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Site Traffic</span>
+      <span class="card-title">{{ t('ui.site_traffic') }}</span>
       <select v-model="selectedId" class="site-select" @change="onSiteChange">
-        <option value="">Select a site…</option>
+        <option value="">{{ t('ui.select_a_site') }}</option>
         <option v-for="s in sites" :key="s.id" :value="s.id">{{ s.name }}</option>
       </select>
     </template>
 
-    <div v-if="!sites.length" class="empty-state">No sites configured yet.</div>
-    <div v-else-if="!selectedId" class="empty-state">Pick a site above to see its traffic.</div>
+    <div v-if="!sites.length" class="empty-state">{{ t('ui.no_sites_configured_yet') }}</div>
+    <div v-else-if="!selectedId" class="empty-state">{{ t('ui.pick_a_site_above_to_see_its_traffic') }}</div>
     <div v-else-if="error" class="empty-state error">{{ error }}</div>
-    <div v-else-if="!traffic" class="empty-state">Loading…</div>
+    <div v-else-if="!traffic" class="empty-state">{{ t('ui.loading') }}</div>
     <template v-else>
       <div class="headline">
         <div class="stat">
           <span class="stat-val">{{ traffic.total_requests }}</span>
-          <span class="stat-lbl">Requests / {{ traffic.window_minutes }}m</span>
+          <span class="stat-lbl">{{ t('ui.requests') }} {{ traffic.window_minutes }}m</span>
         </div>
         <div class="stat">
           <span class="stat-val">{{ fmtBytes(traffic.total_bytes) }}</span>
-          <span class="stat-lbl">Served</span>
+          <span class="stat-lbl">{{ t('ui.served') }}</span>
         </div>
       </div>
 
@@ -36,13 +36,13 @@
       </div>
 
       <div v-if="traffic.top_paths.length" class="top-row">
-        <span class="top-lbl">Top paths</span>
+        <span class="top-lbl">{{ t('ui.top_paths') }}</span>
         <span v-for="p in traffic.top_paths.slice(0, 3)" :key="p.value" class="top-chip" :title="p.value">
           {{ p.value }} <b>{{ p.count }}</b>
         </span>
       </div>
       <div v-if="traffic.top_ips.length" class="top-row">
-        <span class="top-lbl">Top IPs</span>
+        <span class="top-lbl">{{ t('ui.top_ips') }}</span>
         <span v-for="ip in traffic.top_ips.slice(0, 3)" :key="ip.value" class="top-chip">
           {{ ip.value }} <b>{{ ip.count }}</b>
         </span>
@@ -60,6 +60,10 @@ import type { SiteResponse, SiteTrafficResponse } from '@/types/sites'
 import { useSiteTrafficStore } from '@/stores/siteTraffic'
 import { useMetricsStore } from '@/stores/metrics'
 import { useAlertsStore } from '@/stores/alerts'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 // ponytail: fixed threshold instead of a new settings slider — bump to a
 // configurable one if a per-site error-rate control is actually requested
@@ -95,7 +99,7 @@ async function loadTraffic() {
     error.value = ''
     checkErrorRate(data)
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load traffic'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_traffic')
   }
 }
 

@@ -1,8 +1,8 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Disk</span>
-      <span class="badge badge-gray">{{ disks.length }} partition{{ disks.length !== 1 ? 's' : '' }}</span>
+      <span class="card-title">{{ t('widgets.disk') }}</span>
+      <span class="badge badge-gray">{{ t('ui.count_partition', { count: disks.length }) }}</span>
     </template>
 
     <div class="disk-summary">
@@ -23,12 +23,12 @@
         <span class="io-item io-read">
           <span class="io-arrow">↑</span>
           <span class="io-val">{{ total.read.toFixed(2) }}</span>
-          <span class="io-unit">MB/s read</span>
+          <span class="io-unit">{{ t('ui.mb_s_read') }}</span>
         </span>
         <span class="io-item io-write">
           <span class="io-arrow">↓</span>
           <span class="io-val">{{ total.write.toFixed(2) }}</span>
-          <span class="io-unit">MB/s write</span>
+          <span class="io-unit">{{ t('ui.mb_s_write') }}</span>
         </span>
       </div>
     </div>
@@ -40,6 +40,10 @@ import { computed } from 'vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import type { DiskMetrics } from '@/types/metrics'
 import { useDisplayPrefsStore } from '@/stores/displayPrefs'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const display = useDisplayPrefsStore()
 

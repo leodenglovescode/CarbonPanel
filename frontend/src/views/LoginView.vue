@@ -6,13 +6,13 @@
         <img src="/carbonpanel-mark.svg" width="40" height="40" alt="" />
         <span>Carbon<span class="accent">Panel</span></span>
       </div>
-      <p class="login-sub">Server monitoring</p>
+      <p class="login-sub">{{ t('ui.server_monitoring') }}</p>
 
       <!-- Step 1: Username + Password -->
       <form v-if="step === 1" class="login-form" @submit.prevent="handleLogin">
         <BaseInput
           v-model="username"
-          label="Username"
+          :label="t('ui.username')"
           id="username"
           placeholder="admin"
           autocomplete="username"
@@ -20,7 +20,7 @@
         />
         <BaseInput
           v-model="password"
-          label="Password"
+          :label="t('ui.password')"
           id="password"
           type="password"
           placeholder="••••••••"
@@ -28,12 +28,12 @@
         />
         <p v-if="error" class="error-msg">{{ error }}</p>
         <BaseButton variant="primary" :disabled="loading" style="width:100%; justify-content:center">
-          {{ loading ? 'Signing in…' : 'Sign in' }}
+          {{ loading ? t('ui.signing_in') : t('ui.sign_in') }}
         </BaseButton>
         <template v-if="passkeys.available">
-          <div class="login-divider"><span>or</span></div>
+          <div class="login-divider"><span>{{ t('ui.or') }}</span></div>
           <button type="button" class="passkey-btn" :disabled="passkeyLoading" @click="handlePasskeyLogin">
-            {{ passkeyLoading ? 'Waiting for passkey…' : 'Sign in with a passkey' }}
+            {{ passkeyLoading ? t('ui.waiting_for_passkey') : t('ui.sign_in_with_a_passkey') }}
           </button>
         </template>
       </form>
@@ -41,12 +41,12 @@
       <!-- Step 2: TOTP -->
       <form v-else class="login-form" @submit.prevent="handleTotp">
         <div class="totp-info">
-          <span class="badge badge-green">2FA required</span>
-          <p class="totp-hint">Enter the 6-digit code from your authenticator app.</p>
+          <span class="badge badge-green">{{ t('ui.2fa_required') }}</span>
+          <p class="totp-hint">{{ t('ui.enter_the_6_digit_code_from_your_authenticator_app') }}</p>
         </div>
         <BaseInput
           v-model="totpCode"
-          label="Authenticator Code"
+          :label="t('ui.authenticator_code')"
           id="totp"
           placeholder="000000"
           inputmode="numeric"
@@ -56,9 +56,9 @@
         />
         <p v-if="error" class="error-msg">{{ error }}</p>
         <div class="totp-actions">
-          <button type="button" class="back-btn" @click="step = 1; error = ''">← back</button>
+          <button type="button" class="back-btn" @click="step = 1; error = ''">{{ t('ui.back_2') }}</button>
           <BaseButton variant="primary" :disabled="loading || totpCode.length !== 6" style="flex:1; justify-content:center">
-            {{ loading ? 'Verifying…' : 'Verify' }}
+            {{ loading ? t('ui.verifying') : t('ui.verify') }}
           </BaseButton>
         </div>
       </form>
@@ -75,6 +75,10 @@ import { authApi, passkeysApi } from '@/api'
 import { getPasskey, passkeyAvailability } from '@/utils/passkeys'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const router = useRouter()
 const auth = useAuthStore()
@@ -117,7 +121,7 @@ async function handleLogin() {
       router.push('/')
     }
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Login failed'
+    error.value = e.response?.data?.detail || t('ui.login_failed')
   } finally {
     loading.value = false
   }
@@ -132,7 +136,7 @@ async function handleTotp() {
     await auth.loadUser()
     router.push('/')
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Invalid code'
+    error.value = e.response?.data?.detail || t('ui.invalid_code')
     totpCode.value = ''
   } finally {
     loading.value = false

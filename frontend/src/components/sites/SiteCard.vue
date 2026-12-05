@@ -3,7 +3,7 @@
     <RouterLink
       class="card-hit-target"
       :to="`/sites/${site.id}`"
-      :aria-label="`Open ${site.name}`"
+      :aria-label="t('ui.open_name', { name: site.name })"
     />
     <div class="card-header">
       <div class="card-title-row">
@@ -32,7 +32,7 @@
         :class="['action-btn', `action-${act}`]"
         :disabled="actionLoading === act"
         @click="confirmAction(act)"
-      >{{ actionLoading === act ? '…' : act }}</button>
+      >{{ actionLoading === act ? '…' : t(`docker.${act}`) }}</button>
     </div>
   </div>
 </template>
@@ -42,6 +42,10 @@ import { ref } from 'vue'
 import { useSitesStore } from '@/stores/sites'
 import { useDialogStore } from '@/stores/dialog'
 import type { SiteResponse } from '@/types/sites'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ site: SiteResponse }>()
 const store = useSitesStore()
@@ -50,9 +54,9 @@ const actionLoading = ref<string | null>(null)
 const actions = ['start', 'stop', 'restart'] as const
 
 const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; message: (name: string) => string; confirmLabel: string; variant: 'primary' | 'danger' }> = {
-  start: { title: 'Start site', message: (name) => `Start "${name}"?`, confirmLabel: 'Start', variant: 'primary' },
-  stop: { title: 'Stop site', message: (name) => `Stop "${name}"? This will take the site offline.`, confirmLabel: 'Stop', variant: 'danger' },
-  restart: { title: 'Restart site', message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: 'Restart', variant: 'primary' },
+  start: { title: t('ui.start_site'), message: (name) => `Start "${name}"?`, confirmLabel: t('docker.start'), variant: 'primary' },
+  stop: { title: t('ui.stop_site'), message: (name) => `Stop "${name}"? This will take the site offline.`, confirmLabel: t('docker.stop'), variant: 'danger' },
+  restart: { title: t('ui.restart_site'), message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
 async function confirmAction(act: string) {

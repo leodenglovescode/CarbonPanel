@@ -6,14 +6,14 @@
         class="cp-panel"
         role="dialog"
         aria-modal="true"
-        aria-label="Command palette"
+        :aria-label="t('ui.command_palette')"
         @keydown="onPanelKeydown"
       >
         <input
           ref="inputEl"
           v-model="query"
           class="cp-input"
-          placeholder="Search pages, settings, sites, containers…"
+          :placeholder="t('ui.search_pages_settings_sites_containers')"
           role="combobox"
           aria-autocomplete="list"
           aria-controls="command-palette-results"
@@ -41,10 +41,10 @@
               <span v-if="item.sub" class="cp-item-sub">{{ item.sub }}</span>
             </button>
           </template>
-          <div v-if="!flatResults.length" class="cp-empty">No matches</div>
+          <div v-if="!flatResults.length" class="cp-empty">{{ t('ui.no_matches') }}</div>
         </div>
         <div class="cp-footer">
-          <span>↑↓ navigate</span><span>↵ select</span><span>esc close</span>
+          <span>{{ t('ui.navigate') }}</span><span>{{ t('ui.select') }}</span><span>{{ t('ui.esc_close') }}</span>
         </div>
       </div>
     </div>
@@ -79,18 +79,18 @@ let previousFocus: HTMLElement | null = null
 let previousOverflow = ''
 
 const pages = computed<PaletteItem[]>(() => [
-  { key: 'page-/', label: t('nav.stats'), category: 'Pages', go: () => router.push('/') },
-  { key: 'page-/sites', label: t('nav.sites'), category: 'Pages', go: () => router.push('/sites') },
-  { key: 'page-/system-services', label: t('nav.systemServices'), category: 'Pages', go: () => router.push('/system-services') },
-  { key: 'page-nas', label: 'RAID, LVM & Fans', category: 'Pages', go: () => router.push('/disks#nas-monitor') },
-  { key: 'page-/files', label: 'Files', category: 'Pages', go: () => router.push('/files') },
-  { key: 'page-/disks', label: t('nav.disks'), category: 'Pages', go: () => router.push('/disks') },
-  { key: 'page-/apps', label: t('nav.apps'), category: 'Pages', go: () => router.push('/apps') },
-  { key: 'page-/docker', label: t('nav.docker'), category: 'Pages', go: () => router.push('/docker') },
-  { key: 'page-/logs', label: t('nav.logs'), category: 'Pages', go: () => router.push('/logs') },
-  { key: 'page-/cron', label: t('nav.cron'), category: 'Pages', go: () => router.push('/cron') },
-  { key: 'page-/sessions', label: t('nav.sessions'), category: 'Pages', go: () => router.push('/sessions') },
-  { key: 'page-/settings', label: t('nav.settings'), category: 'Pages', go: () => router.push('/settings') },
+  { key: 'page-/', label: t('nav.stats'), category: t('ui.pages'), go: () => router.push('/') },
+  { key: 'page-/sites', label: t('nav.sites'), category: t('ui.pages'), go: () => router.push('/sites') },
+  { key: 'page-/system-services', label: t('nav.systemServices'), category: t('ui.pages'), go: () => router.push('/system-services') },
+  { key: 'page-nas', label: t('ui.raid_lvm_fans'), category: t('ui.pages'), go: () => router.push('/disks#nas-monitor') },
+  { key: 'page-/files', label: t('ui.files'), category: t('ui.pages'), go: () => router.push('/files') },
+  { key: 'page-/disks', label: t('nav.disks'), category: t('ui.pages'), go: () => router.push('/disks') },
+  { key: 'page-/apps', label: t('nav.apps'), category: t('ui.pages'), go: () => router.push('/apps') },
+  { key: 'page-/docker', label: t('nav.docker'), category: t('ui.pages'), go: () => router.push('/docker') },
+  { key: 'page-/logs', label: t('nav.logs'), category: t('ui.pages'), go: () => router.push('/logs') },
+  { key: 'page-/cron', label: t('nav.cron'), category: t('ui.pages'), go: () => router.push('/cron') },
+  { key: 'page-/sessions', label: t('nav.sessions'), category: t('ui.pages'), go: () => router.push('/sessions') },
+  { key: 'page-/settings', label: t('nav.settings'), category: t('ui.pages'), go: () => router.push('/settings') },
 ].filter(item => item.key !== 'page-/docker' || metrics.dockerAvailable))
 
 function goSettings(id: string) {
@@ -99,22 +99,22 @@ function goSettings(id: string) {
 
 // ponytail: mirrors SettingsView.vue's navSections — keep in sync if sections change there
 const settingsSections = computed<PaletteItem[]>(() => [
-  { key: 'set-dashboard', label: 'Dashboard layout / Automatic placement', category: 'Settings', go: () => goSettings('section-dashboard') },
-  { key: 'set-appearance', label: 'Appearance', category: 'Settings', go: () => goSettings('section-appearance') },
-  { key: 'set-style', label: 'Colors, typography & motion', category: 'Settings', go: () => goSettings('section-style') },
-  { key: 'set-backgrounds', label: 'Backgrounds', category: 'Settings', go: () => goSettings('section-backgrounds') },
-  { key: 'set-display', label: 'Display', category: 'Settings', go: () => goSettings('section-display') },
-  { key: 'set-frequency', label: 'Refresh rate', category: 'Settings', go: () => goSettings('section-frequency') },
-  { key: 'set-alerts', label: 'Alerts', category: 'Settings', go: () => goSettings('section-alerts') },
-  { key: 'set-version', label: 'Updates & service logs', category: 'Settings', go: () => goSettings('section-version') },
-  { key: 'set-2fa', label: '2FA', category: 'Settings', go: () => goSettings('section-2fa') },
-  { key: 'set-passkeys', label: 'Passkeys', category: 'Settings', go: () => goSettings('section-passkeys') },
-  { key: 'set-account', label: 'Account', category: 'Settings', go: () => goSettings('section-account') },
-  { key: 'set-language', label: t('settings.language'), category: 'Settings', go: () => goSettings('section-language') },
-  { key: 'set-webhooks', label: t('settings.webhooks'), category: 'Settings', go: () => goSettings('section-webhooks') },
-  { key: 'set-devices', label: 'Sessions', category: 'Settings', go: () => goSettings('section-devices') },
-  { key: 'set-pairing', label: 'Paired Devices', category: 'Settings', go: () => goSettings('section-pairing') },
-  { key: 'set-proxy', label: 'Proxy', category: 'Settings', go: () => goSettings('section-proxy') },
+  { key: 'set-dashboard', label: t('ui.dashboard_layout_automatic_placement'), category: t('nav.settings'), go: () => goSettings('section-dashboard') },
+  { key: 'set-appearance', label: t('settings.appearance'), category: t('nav.settings'), go: () => goSettings('section-appearance') },
+  { key: 'set-style', label: t('ui.colors_typography_motion'), category: t('nav.settings'), go: () => goSettings('section-style') },
+  { key: 'set-backgrounds', label: t('settings.backgrounds'), category: t('nav.settings'), go: () => goSettings('section-backgrounds') },
+  { key: 'set-display', label: t('ui.display'), category: t('nav.settings'), go: () => goSettings('section-display') },
+  { key: 'set-frequency', label: t('ui.refresh_rate'), category: t('nav.settings'), go: () => goSettings('section-frequency') },
+  { key: 'set-alerts', label: t('ui.alerts'), category: t('nav.settings'), go: () => goSettings('section-alerts') },
+  { key: 'set-version', label: t('ui.updates_service_logs'), category: t('nav.settings'), go: () => goSettings('section-version') },
+  { key: 'set-2fa', label: '2FA', category: t('nav.settings'), go: () => goSettings('section-2fa') },
+  { key: 'set-passkeys', label: t('ui.passkeys'), category: t('nav.settings'), go: () => goSettings('section-passkeys') },
+  { key: 'set-account', label: t('settings.account'), category: t('nav.settings'), go: () => goSettings('section-account') },
+  { key: 'set-language', label: t('settings.language'), category: t('nav.settings'), go: () => goSettings('section-language') },
+  { key: 'set-webhooks', label: t('settings.webhooks'), category: t('nav.settings'), go: () => goSettings('section-webhooks') },
+  { key: 'set-devices', label: t('nav.sessions'), category: t('nav.settings'), go: () => goSettings('section-devices') },
+  { key: 'set-pairing', label: t('ui.paired_devices'), category: t('nav.settings'), go: () => goSettings('section-pairing') },
+  { key: 'set-proxy', label: t('ui.proxy'), category: t('nav.settings'), go: () => goSettings('section-proxy') },
 ])
 
 const sites = ref<{ id: string; name: string }[]>([])
@@ -140,15 +140,15 @@ async function loadDynamic() {
 
 const dynamicItems = computed<PaletteItem[]>(() => [
   ...sites.value.map((s): PaletteItem => ({
-    key: `site-${s.id}`, label: s.name, sub: 'Site', category: 'Sites',
+    key: `site-${s.id}`, label: s.name, sub: t('ui.site'), category: t('nav.sites'),
     go: () => router.push({ name: 'site-detail', params: { id: s.id } }),
   })),
   ...(metrics.dockerAvailable ? containers.value : []).map((c): PaletteItem => ({
-    key: `container-${c.id}`, label: c.name, sub: 'Container', category: 'Docker',
+    key: `container-${c.id}`, label: c.name, sub: t('ui.container'), category: 'Docker',
     go: () => router.push('/docker'),
   })),
   ...services.value.map((s): PaletteItem => ({
-    key: `service-${s.service_name}`, label: s.service_name, sub: 'Service', category: 'System Services',
+    key: `service-${s.service_name}`, label: s.service_name, sub: t('ui.service'), category: t('nav.systemServices'),
     go: () => router.push('/system-services'),
   })),
 ])

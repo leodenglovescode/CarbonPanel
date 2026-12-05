@@ -1,77 +1,77 @@
 <template>
   <div class="files-page">
     <header class="page-heading">
-      <div><h1>Files <span class="read-only">Read only</span></h1><p>Browse folders, preview files, and download originals.</p></div>
+      <div><h1>{{ t('ui.files') }} <span class="read-only">{{ t('ui.read_only') }}</span></h1><p>{{ t('ui.browse_folders_preview_files_and_download_originals') }}</p></div>
     </header>
-    <section class="browser" aria-label="File browser">
-      <aside class="places" aria-label="Locations">
-        <h2>Locations</h2>
-        <button :class="{ active: directory === '/' }" @click="navigate('/')"><FileIcon name="directory" />Server root</button>
+    <section class="browser" :aria-label="t('ui.file_browser')">
+      <aside class="places" :aria-label="t('ui.locations')">
+        <h2>{{ t('ui.locations') }}</h2>
+        <button :class="{ active: directory === '/' }" @click="navigate('/')"><FileIcon name="directory" />{{ t('ui.server_root') }}</button>
         <button v-for="place in places" :key="place" :class="{ active: directory === place }" :title="place" @click="navigate(place)"><FileIcon name="directory" /><span>{{ place }}</span></button>
-        <p>Folders and files available to the CarbonPanel service account.</p>
+        <p>{{ t('ui.folders_and_files_available_to_the_carbonpanel_service_account') }}</p>
       </aside>
       <div class="browser-main">
         <div class="location-bar">
-          <button class="icon-button history-button" :disabled="!canBack" title="Back" aria-label="Back to previous folder" @click="router.back()">←</button>
-          <button class="icon-button history-button" :disabled="!canForward" title="Forward" aria-label="Forward to next folder" @click="router.forward()">→</button>
-          <button class="icon-button" :disabled="!parent || loading" title="Parent folder" aria-label="Parent folder" @click="parent && navigate(parent)"><FileIcon name="up" /></button>
-          <nav class="breadcrumbs" aria-label="Folder path">
-            <button :aria-current="currentPath === '/' ? 'location' : undefined" @click="navigate('/')">Server</button>
+          <button class="icon-button history-button" :disabled="!canBack" :title="t('ui.back')" :aria-label="t('ui.back_to_previous_folder')" @click="router.back()">←</button>
+          <button class="icon-button history-button" :disabled="!canForward" :title="t('ui.forward')" :aria-label="t('ui.forward_to_next_folder')" @click="router.forward()">→</button>
+          <button class="icon-button" :disabled="!parent || loading" :title="t('ui.parent_folder')" :aria-label="t('ui.parent_folder')" @click="parent && navigate(parent)"><FileIcon name="up" /></button>
+          <nav class="breadcrumbs" :aria-label="t('ui.folder_path')">
+            <button :aria-current="currentPath === '/' ? 'location' : undefined" @click="navigate('/')">{{ t('ui.server') }}</button>
             <template v-for="(crumb, index) in breadcrumbs" :key="crumb.path"><span aria-hidden="true">/</span><button :aria-current="index === breadcrumbs.length - 1 ? 'location' : undefined" :title="crumb.path" @click="navigate(crumb.path)">{{ crumb.name }}</button></template>
           </nav>
-          <button class="icon-button" :disabled="loading" title="Refresh folder" aria-label="Refresh folder" @click="load"><FileIcon name="refresh" /></button>
+          <button class="icon-button" :disabled="loading" :title="t('ui.refresh_folder')" :aria-label="t('ui.refresh_folder')" @click="load"><FileIcon name="refresh" /></button>
         </div>
         <form class="path-editor" @submit.prevent="navigate(pathInput)">
-          <label for="folder-path">Path</label>
-          <input id="folder-path" v-model="pathInput" aria-label="Current folder path" :aria-invalid="!!error" :aria-describedby="error ? 'folder-path-error' : undefined" placeholder="/srv/storage" spellcheck="false" autocomplete="off" autocapitalize="off" required @keydown.esc="pathInput = currentPath" />
-          <button class="primary" :disabled="loading">{{ loading ? 'Opening…' : 'Go' }}</button>
+          <label for="folder-path">{{ t('ui.path') }}</label>
+          <input id="folder-path" v-model="pathInput" :aria-label="t('ui.current_folder_path')" :aria-invalid="!!error" :aria-describedby="error ? 'folder-path-error' : undefined" placeholder="/srv/storage" spellcheck="false" autocomplete="off" autocapitalize="off" required @keydown.esc="pathInput = currentPath" />
+          <button class="primary" :disabled="loading">{{ loading ? t('ui.opening') : t('ui.go') }}</button>
         </form>
         <p v-if="error" id="folder-path-error" class="path-error" role="alert">{{ error }}</p>
         <div class="toolbar">
-          <label class="search-field"><FileIcon name="search" /><input v-model="filter" maxlength="200" aria-label="Search this folder" placeholder="Search this folder…" /><button v-if="filter" class="icon-button" aria-label="Clear search" @click="filter = ''"><FileIcon name="close" /></button></label>
+          <label class="search-field"><FileIcon name="search" /><input v-model="filter" maxlength="200" :aria-label="t('ui.search_this_folder')" :placeholder="t('ui.search_this_folder_2')" /><button v-if="filter" class="icon-button" :aria-label="t('ui.clear_search')" @click="filter = ''"><FileIcon name="close" /></button></label>
           <div class="view-options">
-            <label class="sort"><span class="sr-only">Sort files</span><select v-model="sort"><option value="name">Name A–Z</option><option value="modified">Newest first</option><option value="size">Largest first</option><option value="kind">File type</option></select></label>
-            <button class="hidden-toggle" :aria-pressed="showHidden" @click="showHidden = !showHidden">Hidden files</button>
-            <div class="view-switch" role="group" aria-label="File view">
-              <button :aria-pressed="view === 'list'" title="List view" aria-label="List view" @click="view = 'list'"><FileIcon name="list" /></button>
-              <button :aria-pressed="view === 'grid'" title="Grid view" aria-label="Grid view" @click="view = 'grid'"><FileIcon name="grid" /></button>
+            <label class="sort"><span class="sr-only">{{ t('ui.sort_files') }}</span><select v-model="sort"><option value="name">{{ t('ui.name_a_z') }}</option><option value="modified">{{ t('ui.newest_first') }}</option><option value="size">{{ t('ui.largest_first') }}</option><option value="kind">{{ t('ui.file_type') }}</option></select></label>
+            <button class="hidden-toggle" :aria-pressed="showHidden" @click="showHidden = !showHidden">{{ t('ui.hidden_files') }}</button>
+            <div class="view-switch" role="group" :aria-label="t('ui.file_view')">
+              <button :aria-pressed="view === 'list'" :title="t('ui.list_view')" :aria-label="t('ui.list_view')" @click="view = 'list'"><FileIcon name="list" /></button>
+              <button :aria-pressed="view === 'grid'" :title="t('ui.grid_view')" :aria-label="t('ui.grid_view')" @click="view = 'grid'"><FileIcon name="grid" /></button>
             </div>
           </div>
         </div>
-        <div class="folder-status" role="status" aria-live="polite"><span>{{ loading ? 'Loading folder…' : error ? 'Folder unavailable' : `${listing?.total ?? 0} ${search ? 'matching items' : 'items'}` }}</span><span v-if="!loading && !error">Folders first</span></div>
+        <div class="folder-status" role="status" aria-live="polite"><span>{{ loading ? t('ui.loading_folder') : error ? t('ui.folder_unavailable') : `${listing?.total ?? 0} ${search ? 'matching items' : 'items'}` }}</span><span v-if="!loading && !error">{{ t('ui.folders_first') }}</span></div>
         <div class="file-area" :aria-busy="loading">
-          <div v-if="error" class="empty-state" role="alert"><FileIcon name="directory" /><h2>Couldn’t open this folder</h2><p>{{ error }}</p><button @click="load">Try again</button></div>
-          <div v-else-if="!loading && !listing?.entries.length" class="empty-state"><FileIcon :name="search ? 'search' : 'directory'" /><h2>{{ search ? 'No matching files' : 'This folder is empty' }}</h2><p>{{ search ? 'Try another name. Search covers this folder, not its subfolders.' : showHidden ? 'There are no files or folders here.' : 'Hidden files are off. You can show them from the toolbar.' }}</p><button v-if="filter" @click="filter = ''">Clear search</button></div>
+          <div v-if="error" class="empty-state" role="alert"><FileIcon name="directory" /><h2>{{ t('ui.couldn_t_open_this_folder') }}</h2><p>{{ error }}</p><button @click="load">{{ t('ui.try_again') }}</button></div>
+          <div v-else-if="!loading && !listing?.entries.length" class="empty-state"><FileIcon :name="search ? 'search' : 'directory'" /><h2>{{ search ? t('ui.no_matching_files') : t('ui.this_folder_is_empty') }}</h2><p>{{ search ? t('ui.try_another_name_search_covers_this_folder_not_its') : showHidden ? t('ui.there_are_no_files_or_folders_here') : t('ui.hidden_files_are_off_you_can_show_them_from') }}</p><button v-if="filter" @click="filter = ''">{{ t('ui.clear_search') }}</button></div>
           <template v-else-if="listing">
-            <div v-if="view === 'list'" class="column-labels"><span>Name</span><span>Size</span><span>Modified</span><span class="sr-only">Actions</span></div>
+            <div v-if="view === 'list'" class="column-labels"><span>{{ t('docker.name') }}</span><span>{{ t('ui.size') }}</span><span>{{ t('ui.modified') }}</span><span class="sr-only">{{ t('ui.actions') }}</span></div>
             <div :class="view === 'grid' ? 'file-grid' : 'file-list'">
               <article v-for="entry in listing.entries" :key="entry.path" class="file-item" :class="[`kind-${entry.kind}`, { folder: entry.directory, tile: view === 'grid' }]">
-                <button class="file-open" :title="entry.directory ? `Open ${entry.name}` : `Preview ${entry.name}`" :aria-label="entry.directory ? `Open ${entry.name}` : `Preview ${entry.name}`" @click="entry.directory ? navigate(entry.path) : preview(entry)">
+                <button class="file-open" :title="entry.directory ? t('ui.open_name', { name: entry.name }) : t('ui.preview_name', { name: entry.name })" :aria-label="entry.directory ? t('ui.open_name', { name: entry.name }) : t('ui.preview_name', { name: entry.name })" @click="entry.directory ? navigate(entry.path) : preview(entry)">
                   <span class="file-art" :class="{ 'thumbnail-loading': view === 'grid' && thumbnail(entry) && !loadedImages.has(entry.path) && !failedImages.has(entry.path) }"><FileIcon :name="entry.directory ? 'directory' : entry.kind" /><img v-if="view === 'grid' && thumbnail(entry) && !failedImages.has(entry.path)" :src="filesApi.contentUrl(entry.path)" alt="" loading="lazy" decoding="async" :class="{ ready: loadedImages.has(entry.path) }" @load="loadedImages.add(entry.path)" @error="failedImages.add(entry.path)" /></span>
-                  <span class="file-label"><span class="file-name">{{ entry.name }}</span><small>{{ entry.directory ? 'Folder' : label(entry) }}<span v-if="entry.symlink"> · Link</span></small></span>
+                  <span class="file-label"><span class="file-name">{{ entry.name }}</span><small>{{ entry.directory ? t('ui.folder') : label(entry) }}<span v-if="entry.symlink"> {{ t('ui.link') }}</span></small></span>
                 </button>
                 <span class="file-size">{{ entry.directory ? '—' : size(entry.size) }}</span>
                 <time class="modified" :title="date(entry.modified, true)">{{ date(entry.modified) }}</time>
-                <button v-if="!entry.directory" class="download-button" :disabled="!!downloadBusy" :aria-label="`Download ${entry.name}`" @click="download(entry)"><FileIcon name="download" /><span>{{ downloadBusy === entry.path ? 'Preparing…' : 'Download' }}</span></button><span v-else class="folder-arrow" aria-hidden="true">›</span>
+                <button v-if="!entry.directory" class="download-button" :disabled="!!downloadBusy" :aria-label="t('ui.download_name', { name: entry.name })" @click="download(entry)"><FileIcon name="download" /><span>{{ downloadBusy === entry.path ? t('ui.preparing') : t('ui.download') }}</span></button><span v-else class="folder-arrow" aria-hidden="true">›</span>
               </article>
             </div>
           </template>
         </div>
-        <footer class="browser-footer"><span>{{ listing && !loading && !error ? `${listing.total ? listing.offset + 1 : 0}–${listing.offset + listing.entries.length} of ${listing.total}` : 'Read-only access' }}</span><div v-if="listing && !loading && !error && (listing.offset > 0 || listing.has_more)" class="pagination"><button :disabled="listing.offset === 0" @click="offset = Math.max(0, offset - 200)">Previous</button><span>Page {{ Math.floor(offset / 200) + 1 }}</span><button :disabled="!listing.has_more" @click="offset += 200">Next</button></div><span v-else>Read only</span></footer>
+        <footer class="browser-footer"><span>{{ listing && !loading && !error ? t('ui.value_value1_of_total', { value: listing.total ? listing.offset + 1 : 0, value1: listing.offset + listing.entries.length, total: listing.total }) : t('ui.read_only_access') }}</span><div v-if="listing && !loading && !error && (listing.offset > 0 || listing.has_more)" class="pagination"><button :disabled="listing.offset === 0" @click="offset = Math.max(0, offset - 200)">{{ t('ui.previous') }}</button><span>{{ t('ui.page') }} {{ Math.floor(offset / 200) + 1 }}</span><button :disabled="!listing.has_more" @click="offset += 200">{{ t('ui.next') }}</button></div><span v-else>{{ t('ui.read_only') }}</span></footer>
       </div>
     </section>
-    <p v-if="notice" class="notice" role="status">{{ notice }}<button aria-label="Dismiss notification" @click="notice = ''">×</button></p>
-    <BaseModal :open="!!selected" :title="selected?.name || 'Preview'" max-width="1120px" @close="closePreview">
+    <p v-if="notice" class="notice" role="status">{{ notice }}<button :aria-label="t('ui.dismiss_notification')" @click="notice = ''">×</button></p>
+    <BaseModal :open="!!selected" :title="selected?.name || t('ui.preview')" max-width="1120px" @close="closePreview">
       <template v-if="selected">
-        <div class="preview-actions"><span>{{ label(selected) }} · {{ size(selected.size) }}</span><div><button :disabled="selectedIndex <= 0" aria-label="Previous file" @click="stepPreview(-1)">← Previous</button><button :disabled="selectedIndex < 0 || selectedIndex >= previewFiles.length - 1" aria-label="Next file" @click="stepPreview(1)">Next →</button><button class="primary" :disabled="!!downloadBusy" @click="download(selected)"><FileIcon name="download" />{{ downloadBusy === selected.path ? 'Preparing…' : 'Download' }}</button></div></div>
+        <div class="preview-actions"><span>{{ label(selected) }} · {{ size(selected.size) }}</span><div><button :disabled="selectedIndex <= 0" :aria-label="t('ui.previous_file')" @click="stepPreview(-1)">{{ t('ui.previous_2') }}</button><button :disabled="selectedIndex < 0 || selectedIndex >= previewFiles.length - 1" :aria-label="t('ui.next_file')" @click="stepPreview(1)">{{ t('ui.next_2') }}</button><button class="primary" :disabled="!!downloadBusy" @click="download(selected)"><FileIcon name="download" />{{ downloadBusy === selected.path ? t('ui.preparing') : t('ui.download') }}</button></div></div>
         <p v-if="previewError" class="preview-error" role="alert">{{ previewError }}</p>
         <div class="preview-stage">
-          <div v-if="previewLoading" class="preview-loader" role="status"><span class="spinner" />{{ buffering ? 'Buffering…' : 'Loading preview…' }}</div>
+          <div v-if="previewLoading" class="preview-loader" role="status"><span class="spinner" />{{ buffering ? t('ui.buffering') : t('ui.loading_preview') }}</div>
           <img v-if="selected.kind === 'image'" :key="selected.path" class="image-preview" :class="{ ready: !previewLoading }" :src="filesApi.contentUrl(selected.path)" :alt="selected.name" @load="previewLoading = false" @error="mediaError" />
           <video v-else-if="selected.kind === 'video'" :key="selected.path" :src="filesApi.contentUrl(selected.path)" controls playsinline preload="metadata" @loadedmetadata="previewLoading = false" @canplay="previewLoading = false" @waiting="buffering = true; previewLoading = true" @playing="previewLoading = false" @error="mediaError" />
           <audio v-else-if="selected.kind === 'audio'" :key="selected.path" :src="filesApi.contentUrl(selected.path)" controls preload="metadata" @loadedmetadata="previewLoading = false" @canplay="previewLoading = false" @waiting="buffering = true; previewLoading = true" @playing="previewLoading = false" @error="mediaError" />
-          <iframe v-else-if="previewHtml" title="Read-only file preview" sandbox="" :srcdoc="previewHtml" @load="previewLoading = false" />
-          <div v-else-if="!previewLoading && !previewError" class="empty-state"><FileIcon name="file" /><h2>Preview isn’t available</h2><p>Download this file to open it in a compatible app.</p></div>
+          <iframe v-else-if="previewHtml" :title="t('ui.read_only_file_preview')" sandbox="" :srcdoc="previewHtml" @load="previewLoading = false" />
+          <div v-else-if="!previewLoading && !previewError" class="empty-state"><FileIcon name="file" /><h2>{{ t('ui.preview_isn_t_available') }}</h2><p>{{ t('ui.download_this_file_to_open_it_in_a_compatible') }}</p></div>
         </div>
         <p class="preview-path">{{ selected.path }}</p>
       </template>
@@ -85,6 +85,10 @@ import BaseModal from '@/components/ui/BaseModal.vue'
 import FileIcon from '@/components/ui/FileIcon.vue'
 import { filesApi, type FileEntry, type FileListing, type FileQuery } from '@/api/files'
 import { useMetricsStore } from '@/stores/metrics'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 const metrics = useMetricsStore()
 const route = useRoute(), router = useRouter()
 const initialPath = typeof route.query.path === 'string' ? route.query.path : '/'
@@ -114,7 +118,7 @@ watch(() => route.query.path, value => {
   filter.value = ''; search.value = ''; offset.value = 0
 })
 watch([directory, offset, search, sort, showHidden], load, { immediate: true })
-function detail(e: any) { if (e.response?.status === 404) return 'This path does not exist. Check the path and try again.'; if (typeof e.response?.data?.detail === 'string') return e.response.data.detail; if (e.response?.status === 403) return 'The CarbonPanel service account cannot read this path.'; return e.message || 'This path could not be read.' }
+function detail(e: any) { if (e.response?.status === 404) return 'This path does not exist. Check the path and try again.'; if (typeof e.response?.data?.detail === 'string') return e.response.data.detail; if (e.response?.status === 403) return 'The CarbonPanel service account cannot read this path.'; return e.message || t('ui.this_path_could_not_be_read') }
 function navigate(path: string) { const target = path.trim(); if (!target) return; if (target !== directory.value) { void router.push({ name: 'files', query: { path: target } }); return } filter.value = ''; search.value = ''; offset.value = 0; void load() }
 async function load() {
   directoryController?.abort(); const controller = new AbortController(); directoryController = controller; loading.value = true; error.value = ''
@@ -133,7 +137,7 @@ async function preview(entry: FileEntry) {
 }
 function stepPreview(delta: number) { const file = previewFiles.value[selectedIndex.value + delta]; if (file) void preview(file) }
 function closePreview() { previewController?.abort(); selected.value = null; previewHtml.value = ''; previewError.value = ''; previewLoading.value = false; buffering.value = false }
-function mediaError() { previewLoading.value = false; previewError.value = 'This format could not be displayed. Download the original to open it in another app.' }
+function mediaError() { previewLoading.value = false; previewError.value = t('ui.this_format_could_not_be_displayed_download_the_original') }
 async function download(entry: FileEntry) {
   if (downloadBusy.value) return
   downloadController?.abort(); const controller = new AbortController(); downloadController = controller; downloadBusy.value = entry.path
@@ -141,12 +145,12 @@ async function download(entry: FileEntry) {
     await filesApi.checkDownload(entry.path, controller.signal)
     if (controller.signal.aborted) return
     const link = document.createElement('a'); link.href = filesApi.contentUrl(entry.path, true); link.download = entry.name; document.body.append(link); link.click(); link.remove()
-    notice.value = `Download handed to your browser: ${entry.name}. Check your browser’s downloads for progress.`
-  } catch (e) { if (!controller.signal.aborted) notice.value = `Download could not start: ${detail(e)}` }
+    notice.value = t('ui.download_handed_to_your_browser_name_check_your_browser', { name: entry.name })
+  } catch (e) { if (!controller.signal.aborted) notice.value = t('ui.download_could_not_start_value', { value: detail(e) }) }
   finally { if (!controller.signal.aborted) downloadBusy.value = '' }
 }
 function thumbnail(entry: FileEntry) { return entry.kind === 'image' && (entry.size || 0) <= 8 * 1024 * 1024 }
-function label(entry: FileEntry) { return ({ image: 'Image', video: 'Video', audio: 'Audio', markdown: 'Markdown', text: 'Text / code', directory: 'Folder' } as Record<string, string>)[entry.kind] || 'File' }
+function label(entry: FileEntry) { return ({ image: t('ui.file_image'), video: t('ui.file_video'), audio: t('ui.file_audio'), markdown: 'Markdown', text: t('ui.file_text'), directory: t('ui.folder') } as Record<string, string>)[entry.kind] || t('ui.file') }
 function date(value: number, full = false) { return value ? full ? new Date(value * 1000).toLocaleString() : new Date(value * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }) : '—' }
 function size(value: number | null) { if (value == null) return '—'; const i = value > 0 ? Math.min(4, Math.floor(Math.log(value) / Math.log(1024))) : 0; return `${(value / 1024 ** i).toLocaleString(undefined, { maximumFractionDigits: 1 })} ${['B', 'KiB', 'MiB', 'GiB', 'TiB'][i]}` }
 onUnmounted(() => { clearTimeout(filterTimer); directoryController?.abort(); previewController?.abort(); downloadController?.abort() })

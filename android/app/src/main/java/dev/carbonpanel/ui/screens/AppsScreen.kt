@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,10 +42,10 @@ fun AppsScreen(viewModel: PanelViewModel) {
         var text by remember(app.port) { mutableStateOf(app.custom_label.orEmpty()) }
         AlertDialog(
             onDismissRequest = { labelling = null },
-            title = { Text("LABEL PORT ${app.port}", style = MaterialTheme.typography.titleMedium) },
+            title = { Text(stringResource(R.string.ui_fmt_label_port, app.port), style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MonoText("Detected as \"${app.auto_label}\"")
+                    MonoText(stringResource(R.string.ui_fmt_detected_as, app.auto_label))
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
@@ -67,7 +69,7 @@ fun AppsScreen(viewModel: PanelViewModel) {
     killing?.let { app ->
         ConfirmDialog(
             title = "Kill process",
-            body = "Kill ${app.process_name} (pid ${app.pid ?: "?"}) listening on port ${app.port}?",
+            body = stringResource(R.string.ui_fmt_kill_port_process, app.process_name, app.pid ?: "?", app.port),
             confirmLabel = "Kill",
             onConfirm = { viewModel.killApp(app.port, force = false) },
             onDismiss = { killing = null },
@@ -134,7 +136,7 @@ fun ProcessesScreen(viewModel: PanelViewModel) {
     killing?.let { p ->
         ConfirmDialog(
             title = "Kill process",
-            body = "Send SIGTERM to ${p.name} (pid ${p.pid})?",
+            body = stringResource(R.string.ui_fmt_terminate_process, p.name, p.pid),
             confirmLabel = "Kill",
             onConfirm = { viewModel.killProcess(p.pid, p.name, force = false) },
             onDismiss = { killing = null },

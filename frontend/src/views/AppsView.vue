@@ -2,11 +2,11 @@
   <div class="apps-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">App Management</h1>
-        <p class="page-subtitle">{{ filteredApps.length }} listening port{{ filteredApps.length !== 1 ? 's' : '' }}</p>
+        <h1 class="page-title">{{ t('ui.app_management') }}</h1>
+        <p class="page-subtitle">{{ t('ui.count_listening_port', { count: filteredApps.length }) }}</p>
       </div>
       <button class="refresh-btn" :disabled="loading" @click="load">
-        {{ loading ? 'Scanning...' : 'Refresh' }}
+        {{ loading ? t('ui.scanning') : t('common.refresh') }}
       </button>
     </div>
 
@@ -27,23 +27,23 @@
         <input
           v-model="search"
           class="search-input"
-          placeholder="Filter by port, name, label..."
+          :placeholder="t('ui.filter_by_port_name_label')"
         />
       </div>
     </div>
 
-    <div v-if="loading" class="state-msg">Scanning ports...</div>
+    <div v-if="loading" class="state-msg">{{ t('ui.scanning_ports') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
-    <div v-else-if="filteredApps.length === 0" class="state-msg muted">No apps match this filter</div>
+    <div v-else-if="filteredApps.length === 0" class="state-msg muted">{{ t('ui.no_apps_match_this_filter') }}</div>
 
     <div v-else class="app-table">
       <div class="table-head">
-        <span class="col-port">port</span>
-        <span class="col-proto">proto</span>
-        <span class="col-label">label</span>
-        <span class="col-process">process</span>
-        <span class="col-user">user</span>
-        <span class="col-pid">pid</span>
+        <span class="col-port">{{ t('ui.port') }}</span>
+        <span class="col-proto">{{ t('ui.proto') }}</span>
+        <span class="col-label">{{ t('ui.label') }}</span>
+        <span class="col-process">{{ t('ui.process') }}</span>
+        <span class="col-user">{{ t('ui.user') }}</span>
+        <span class="col-pid">{{ t('ui.pid') }}</span>
         <span class="col-actions"></span>
       </div>
 
@@ -71,19 +71,19 @@
                 @keyup.escape="cancelEdit"
                 :ref="el => { if (el) (el as HTMLInputElement).focus() }"
               />
-              <button class="label-save-btn" @click.stop="saveLabel(app)">save</button>
+              <button class="label-save-btn" @click.stop="saveLabel(app)">{{ t('ui.save') }}</button>
               <button class="label-cancel-btn" @click.stop="cancelEdit">✕</button>
             </span>
             <button
               v-else
               type="button"
               class="label-display"
-              :aria-label="`Edit label for port ${app.port}`"
+              :aria-label="t('ui.edit_label_for_port_port', { port: app.port })"
               @click.stop="startEdit(app)"
             >
               <span v-if="app.custom_label" class="custom-label">{{ app.custom_label }}</span>
               <span v-else-if="app.auto_label" class="auto-label">{{ app.auto_label }}</span>
-              <span v-else class="no-label">+ Label</span>
+              <span v-else class="no-label">{{ t('ui.label_2') }}</span>
             </button>
           </span>
           <span class="col-process">
@@ -95,7 +95,7 @@
             <button
               type="button"
               class="expand-btn"
-              :aria-label="expandedKey === appKey(app) ? `Hide details for port ${app.port}` : `Show details for port ${app.port}`"
+              :aria-label="expandedKey === appKey(app) ? t('ui.hide_details_for_port_port', { port: app.port }) : t('ui.show_details_for_port_port', { port: app.port })"
               :aria-expanded="expandedKey === appKey(app)"
               @click="toggleExpand(app)"
             >›</button>
@@ -103,10 +103,10 @@
               v-if="app.pid"
               class="kill-btn"
               :disabled="killBusy === app.port"
-              :title="`Kill ${app.process_name} (PID ${app.pid})`"
+              :title="t('ui.kill_process_name_pid_pid', { process_name: app.process_name, pid: app.pid })"
               @click.stop="confirmKill(app)"
             >
-              kill
+              {{ t('ui.kill') }}
             </button>
           </span>
         </div>
@@ -115,11 +115,11 @@
           <div v-if="expandedKey === appKey(app)" class="row-detail">
             <div class="detail-grid">
               <div class="detail-item">
-                <span class="detail-label">cmdline</span>
+                <span class="detail-label">{{ t('ui.cmdline') }}</span>
                 <span class="detail-val">{{ app.cmdline || '—' }}</span>
               </div>
               <div v-if="app.auto_label && app.custom_label" class="detail-item">
-                <span class="detail-label">autodetected</span>
+                <span class="detail-label">{{ t('ui.autodetected') }}</span>
                 <span class="detail-val">{{ app.auto_label }}</span>
               </div>
             </div>
@@ -129,7 +129,7 @@
                 class="action-sm danger-sm"
                 @click="removeLabel(app)"
               >
-                remove label
+                {{ t('ui.remove_label') }}
               </button>
             </div>
           </div>
@@ -145,6 +145,10 @@ import { ref, computed, onMounted } from 'vue'
 import { appsApi } from '@/api/index'
 import type { AppInfo } from '@/api/index'
 import { useDialogStore } from '@/stores/dialog'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const dialog = useDialogStore()
 const apps = ref<AppInfo[]>([])
@@ -158,10 +162,10 @@ const editLabel = ref('')
 const killBusy = ref<number | null>(null)
 
 const tabs = [
-  { key: 'all' as const, label: 'All' },
+  { key: 'all' as const, label: t('ui.all_2') },
   { key: 'tcp' as const, label: 'TCP' },
   { key: 'udp' as const, label: 'UDP' },
-  { key: 'labeled' as const, label: 'Labeled' },
+  { key: 'labeled' as const, label: t('ui.labeled') },
 ]
 
 function appKey(a: AppInfo) {
@@ -202,7 +206,7 @@ async function load() {
     const { data } = await appsApi.list()
     apps.value = data
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to scan ports'
+    error.value = e.response?.data?.detail || t('ui.failed_to_scan_ports')
   } finally {
     loading.value = false
   }
@@ -235,7 +239,7 @@ async function saveLabel(app: AppInfo) {
     app.custom_label = label
     cancelEdit()
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to save label'
+    error.value = e.response?.data?.detail || t('ui.failed_to_save_label')
   }
 }
 
@@ -244,15 +248,15 @@ async function removeLabel(app: AppInfo) {
     await appsApi.deleteLabel(app.port)
     app.custom_label = null
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to remove label'
+    error.value = e.response?.data?.detail || t('ui.failed_to_remove_label')
   }
 }
 
 async function confirmKill(app: AppInfo) {
   const confirmed = await dialog.confirm({
-    title: 'Kill Process',
-    message: `Send SIGTERM to ${app.process_name} (PID ${app.pid}) on port ${app.port}?`,
-    confirmLabel: 'Kill process',
+    title: t('ui.kill_process'),
+    message: t('ui.send_sigterm_to_process_name_pid_pid_on_port', { process_name: app.process_name, pid: app.pid ?? '—', port: app.port }),
+    confirmLabel: t('ui.kill_process_2'),
     variant: 'danger',
   })
   if (confirmed) await doKill(app)
@@ -263,11 +267,11 @@ async function doKill(app: AppInfo) {
   try {
     const { data } = await appsApi.kill(app.port)
     if (!data.success) {
-      await dialog.alert({ title: 'Kill failed', message: data.output || 'The process could not be stopped.', variant: 'danger' })
+      await dialog.alert({ title: t('ui.kill_failed'), message: data.output || t('ui.the_process_could_not_be_stopped'), variant: 'danger' })
     }
     await load()
   } catch (e: any) {
-    await dialog.alert({ title: 'Kill failed', message: e.response?.data?.detail || 'Kill failed', variant: 'danger' })
+    await dialog.alert({ title: t('ui.kill_failed'), message: e.response?.data?.detail || t('ui.kill_failed'), variant: 'danger' })
   } finally {
     killBusy.value = null
   }

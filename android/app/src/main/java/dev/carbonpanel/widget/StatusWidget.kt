@@ -2,6 +2,8 @@ package dev.carbonpanel.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Context
+import androidx.core.content.ContextCompat
+import dev.carbonpanel.R
 import androidx.compose.runtime.Composable
 import androidx.datastore.preferences.core.Preferences
 import androidx.compose.ui.graphics.toArgb
@@ -161,7 +163,7 @@ class StatusWidget : GlanceAppWidget() {
                             )
                         }
                         Gauge(
-                            state.diskMount.ifBlank { "Disk" },
+                            state.diskMount.ifBlank { ContextCompat.getString(LocalContext.current, R.string.metric_disk) },
                             state.diskPercent,
                             sub = if (layout.showSubLabels)
                                 compactPair(state.diskUsedGb, state.diskTotalGb) else null,

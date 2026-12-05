@@ -13,7 +13,7 @@
         <img src="/carbonpanel-mark.svg" width="24" height="24" alt="" />
         <span>Carbon<span class="accent">Panel</span></span>
       </div>
-      <button ref="closeButtonEl" class="mobile-close-btn" aria-label="Close menu" @click="$emit('close')">✕</button>
+      <button ref="closeButtonEl" class="mobile-close-btn" :aria-label="t('ui.close_menu')" @click="$emit('close')">✕</button>
     </div>
 
     <nav class="nav">
@@ -32,7 +32,7 @@
     <div class="sidebar-bottom">
       <div v-if="system" class="hostname">{{ system.hostname }}</div>
       <div class="status-row">
-        <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? 'Live metrics connected' : 'Live metrics reconnecting; HTTP pages may still be available'" />
+        <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? t('ui.live_metrics_connected') : t('ui.live_metrics_reconnecting_http_pages_may_still_be_available')" />
         <span class="ws-label">{{ connected ? t('common.live') : t('common.metricsReconnecting') }}</span>
       </div>
       <button class="logout-btn" @click="handleLogout">{{ t('common.logout') }}</button>
@@ -130,7 +130,7 @@ const navItems = computed(() => [
   { to: '/sites', label: t('nav.sites') },
   { to: '/system-services', label: t('nav.systemServices') },
   { to: '/disks', label: t('nav.disks') },
-  { to: '/files', label: 'Files' },
+  { to: '/files', label: t('ui.files') },
   { to: '/apps', label: t('nav.apps') },
   { to: '/docker', label: t('nav.docker') },
   { to: '/logs', label: t('nav.logs') },
@@ -162,7 +162,7 @@ async function handleLogout() {
   background: var(--surface-glass);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
-  border-right: 1px solid var(--border);
+  border-inline-end: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   height: 100%;
@@ -214,14 +214,14 @@ async function handleLogout() {
   font-weight: 500;
   color: var(--fg-muted);
   text-decoration: none;
-  border-left: 2px solid transparent;
+  border-inline-start: 2px solid transparent;
   transition: background var(--transition), color var(--transition), border-color var(--transition);
 }
 .nav-item:hover { background: var(--bg-hover); color: var(--fg); }
 .nav-item.active {
   background: var(--accent-dim);
   color: var(--accent);
-  border-left-color: var(--accent);
+  border-inline-start-color: var(--accent);
 }
 
 .nav-label { letter-spacing: 0.02em; }
@@ -259,13 +259,14 @@ async function handleLogout() {
 .logout-btn:hover { border-color: var(--danger); color: var(--danger); }
 
 @media (max-width: 640px) {
+  :global([dir="rtl"]) .sidebar { --closed-sidebar-offset: 100%; }
   .sidebar {
     position: fixed;
     top: 0;
-    left: 0;
+    inset-inline-start: 0;
     height: 100%;
     z-index: 200;
-    transform: translateX(-100%);
+    transform: translateX(var(--closed-sidebar-offset, -100%));
     transition: transform var(--transition-slow);
     box-shadow: none;
   }

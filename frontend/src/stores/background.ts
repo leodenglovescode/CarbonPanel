@@ -1,11 +1,12 @@
 import { defineStore } from 'pinia'
+import type { TranslationKey } from '@/i18n'
 import { computed, ref } from 'vue'
 import { backgroundApi, type BackgroundSettings, type BackgroundTarget, type BgConfig } from '@/api/backgrounds'
 export type { BgConfig } from '@/api/backgrounds'
 
-export const backgroundTargets: Array<{ key: BackgroundTarget; label: string }> = [
-  { key: 'app', label: 'Web app' }, { key: 'login', label: 'Web login' },
-  { key: 'android-app', label: 'Android app' },
+export const backgroundTargets: Array<{ key: BackgroundTarget; label: TranslationKey }> = [
+  { key: 'app', label: 'ui.background_web_app' }, { key: 'login', label: 'ui.background_web_login' },
+  { key: 'android-app', label: 'ui.background_android_app' },
 ]
 export const defaultBackground: BgConfig = { type: 'color', gradientAngle: 135, gradientStart: '#0d0d0d', gradientEnd: '#1a1a3e', blur: 0, brightness: 100, overlay: 40, version: 0 }
 const emptySettings = (): BackgroundSettings => ({ targets: Object.fromEntries(backgroundTargets.map(t => [t.key, { ...defaultBackground }])) as BackgroundSettings['targets'], surfaceTransparency: 0, configured: false, sourceVersion: 0 })

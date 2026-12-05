@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -138,7 +140,7 @@ private fun HostHeader(snap: MetricsSnapshot, endpoint: String) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MonoText(snap.system?.let { "Up ${formatUptime(it.uptime_seconds)}" } ?: "")
+            MonoText(snap.system?.let { stringResource(R.string.ui_fmt_uptime, formatUptime(it.uptime_seconds)) } ?: "")
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -249,7 +251,7 @@ private fun HistoryCard(history: List<dev.carbonpanel.data.HistoryPoint>) {
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            SectionLabel("Last ${history.size} samples")
+            SectionLabel(stringResource(R.string.ui_fmt_dashboard_samples, history.size))
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LegendDot("CPU", Accent)
                 LegendDot("MEM", Info)

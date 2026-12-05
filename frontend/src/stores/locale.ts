@@ -1,30 +1,54 @@
 import { defineStore } from 'pinia'
-import { computed, ref } from 'vue'
-import { type Locale, messages, resolveKey } from '@/i18n'
+import { computed, ref, shallowRef, watch } from 'vue'
+import { useEventListener } from '@vueuse/core'
+import { english, isLocale, loadCatalog, systemLocale, type LanguagePreference, type Locale, type TranslationKey } from '@/i18n'
 
 const STORAGE_KEY = 'cp_locale'
 
 export const useLocaleStore = defineStore('locale', () => {
-  const locale = ref<Locale>(
-    (localStorage.getItem(STORAGE_KEY) as Locale | null) ?? 'en',
-  )
+  const saved = localStorage.getItem(STORAGE_KEY)
+  const preference = ref<LanguagePreference>(isLocale(saved) ? saved : 'system')
+  const browserLocale = ref(systemLocale(navigator.languages.length ? navigator.languages : [navigator.language]))
 
-  function setLocale(l: Locale) {
-    locale.value = l
-    localStorage.setItem(STORAGE_KEY, l)
-  }
+  useEventListener(window, 'languagechange', () => {
+    browserLocale.value = systemLocale(navigator.languages.length ? navigator.languages : [navigator.language])
+  })
 
-  const msgs = computed(() => messages[locale.value])
+  const locale = computed(() => preference.value === 'system' ? browserLocale.value : preference.value)
 
-  function t(key: string, vars?: Record<string, string | number>): string {
-    let str = resolveKey(msgs.value, key)
-    if (vars) {
-      for (const [k, v] of Object.entries(vars)) {
-        str = str.replace(new RegExp(`\\{${k}\\}`, 'g'), String(v))
+  watch(preference, value => {
+    if (value === 'system') localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, value)
+  })
+  const catalog = shallowRef(english)
+  let loadId = 0
+
+  async function applyLocale(value: Locale) {
+    const id = ++loadId
+    let resolved = value
+    let messages = english
+    if (value !== 'en') {
+      try {
+        messages = await loadCatalog(value)
+      } catch {
+        resolved = 'en'
       }
     }
-    return str
+    if (id !== loadId) return
+    catalog.value = messages
+    document.documentElement.lang = resolved
+    document.documentElement.dir = resolved === 'ar' || resolved === 'ur' ? 'rtl' : 'ltr'
   }
 
-  return { locale, setLocale, t }
+  const ready = applyLocale(locale.value)
+  watch(locale, applyLocale)
+
+  function t(key: TranslationKey, vars?: Record<string, string | number>): string {
+    const message = catalog.value[key] ?? english[key] ?? key
+    return vars ? message.replace(/\{(\w+)\}/g, (match, name: string) =>
+      Object.prototype.hasOwnProperty.call(vars, name) ? String(vars[name]) : match,
+    ) : message
+  }
+
+  return { locale, preference, ready, t }
 })

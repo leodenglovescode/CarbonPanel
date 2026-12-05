@@ -1,6 +1,10 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.core.os.LocaleListCompat
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -40,6 +44,7 @@ import dev.carbonpanel.data.SavedServer
 import dev.carbonpanel.data.NetUnit
 import dev.carbonpanel.ui.PanelViewModel
 import dev.carbonpanel.ui.components.*
+import androidx.compose.material3.Text as MaterialText
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import dev.carbonpanel.ui.theme.AccentChoice
 import dev.carbonpanel.ui.theme.ThemeMode
@@ -93,8 +98,7 @@ fun AppSettingsScreen(
     }
     removing?.let { server ->
         ConfirmDialog(title = "Remove server",
-            body = "Forget ${server.name} on this phone? Scan a new pairing code to add it again. " +
-                "To revoke access, use Paired Devices in that server's web panel.",
+            body = stringResource(R.string.ui_fmt_forget_server, server.name),
             confirmLabel = "Remove",
             onConfirm = { onRemove(server.id); removing = null }, onDismiss = { removing = null })
     }
@@ -106,6 +110,7 @@ fun AppSettingsScreen(
     }) { padding ->
         LazyColumn(Modifier.fillMaxSize().padding(padding), contentPadding = PaddingValues(12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            item { LanguageSetting() }
             item { SectionLabel("Security") }
             item {
                 PanelCard(Modifier.fillMaxWidth()) {
@@ -153,7 +158,7 @@ fun AppSettingsScreen(
                     if (chooserVersion > 0) AsyncImage(
                         model = ImageRequest.Builder(context).data(ChooserBackground.file(context))
                             .memoryCacheKey("local-chooser-$chooserVersion").build(),
-                        contentDescription = "Server chooser background preview",
+                        contentDescription = localizeUiText("Server chooser background preview"),
                         modifier = Modifier.fillMaxWidth().height(100.dp),
                         contentScale = androidx.compose.ui.layout.ContentScale.Crop,
                     )
@@ -209,7 +214,7 @@ fun AppSettingsScreen(
                 PanelCard(Modifier.fillMaxWidth(), spacing = 4) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
-                            Text(server.name, style = MaterialTheme.typography.bodyMedium,
+                            MaterialText(server.name, style = MaterialTheme.typography.bodyMedium,
                                 maxLines = 1, overflow = TextOverflow.Ellipsis)
                             MonoText(server.username)
                         }
@@ -233,8 +238,9 @@ fun AppSettingsScreen(
 @Composable
 private fun AccentSwatch(choice: AccentChoice, selected: Boolean, onClick: () -> Unit) {
     val outline = if (selected) MaterialTheme.colorScheme.onSurface else Color.Transparent
+    val description = stringResource(R.string.ui_fmt_accent_color, localizeUiText(choice.label))
     Box(Modifier.size(48.dp).semantics {
-        contentDescription = localizeUiText("${choice.label} accent")
+        contentDescription = description
         role = Role.RadioButton
         this.selected = selected
     }.clickable(onClick = onClick), contentAlignment = Alignment.Center) {
@@ -242,6 +248,51 @@ private fun AccentSwatch(choice: AccentChoice, selected: Boolean, onClick: () ->
             .border(2.dp, outline, CircleShape), contentAlignment = Alignment.Center) {
             if (choice == AccentChoice.Dynamic) {
                 Text("You", style = MaterialTheme.typography.labelSmall, color = Color.Black)
+            }
+        }
+    }
+}
+
+private val appLanguages = listOf(
+    "en" to "English",
+    "zh" to "简体中文",
+    "hi" to "हिन्दी",
+    "es" to "Español",
+    "ar" to "العربية",
+    "fr" to "Français",
+    "bn" to "বাংলা",
+    "pt" to "Português",
+    "id" to "Bahasa Indonesia",
+    "ur" to "اردو",
+    "ru" to "Русский",
+    "de" to "Deutsch",
+)
+
+@Composable
+private fun LanguageSetting() {
+    val system = localizeUiText("System language")
+    val options = listOf("" to system) + appLanguages
+    val activeTag = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag()?.substringBefore('-').orEmpty()
+    var expanded by remember { mutableStateOf(false) }
+
+    PanelCard(Modifier.fillMaxWidth()) {
+        SectionLabel("Language")
+        Box {
+            OutlinedButton(onClick = { expanded = true }) {
+                MaterialText(
+                    options.firstOrNull { (tag, _) -> tag == activeTag }?.second ?: system
+                )
+            }
+            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                options.forEach { (tag, name) ->
+                    DropdownMenuItem(
+                        text = { MaterialText(name) },
+                        onClick = {
+                            expanded = false
+                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+                        },
+                    )
+                }
             }
         }
     }

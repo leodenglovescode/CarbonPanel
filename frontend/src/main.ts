@@ -2,6 +2,7 @@ import { createApp } from 'vue'
 import { createPinia } from 'pinia'
 import App from './App.vue'
 import router from './router'
+import { useLocaleStore } from './stores/locale'
 // Self-hosted (OFL-1.1 licensed) instead of the Google Fonts CDN — the page
 // no longer has to wait on an external font host before it can render text.
 import '@fontsource/jetbrains-mono/300.css'
@@ -27,5 +28,5 @@ if (window.location.protocol === 'http:' && !loopback && !import.meta.env.DEV) {
   const app = createApp(App)
   app.use(createPinia())
   app.use(router)
-  app.mount('#app')
+  void useLocaleStore().ready.then(() => app.mount('#app'))
 }

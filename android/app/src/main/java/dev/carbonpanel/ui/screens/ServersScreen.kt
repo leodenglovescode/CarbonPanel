@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
@@ -35,6 +37,7 @@ import dev.carbonpanel.data.SavedServer
 import dev.carbonpanel.ui.ServerPreview
 import dev.carbonpanel.ui.ServersViewModel
 import dev.carbonpanel.ui.components.*
+import androidx.compose.material3.Text as MaterialText
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import dev.carbonpanel.ui.theme.Info
 
@@ -121,7 +124,7 @@ fun ServersScreen(servers: List<SavedServer>, viewModel: ServersViewModel, onSel
                 Column(Modifier.weight(1f)) {
                     Text("Your servers", style = MaterialTheme.typography.headlineSmall)
                     Spacer(Modifier.height(6.dp))
-                    MonoText("${servers.size} servers · live overview")
+                    MonoText(stringResource(R.string.ui_fmt_server_count, servers.size))
                 }
                 FilledTonalIconButton(onClick = onSettings) {
                     Icon(Icons.Default.Settings, contentDescription = localizeUiText("App settings"))
@@ -179,7 +182,7 @@ private fun ServerCard(server: SavedServer, preview: ServerPreview?, onOpen: () 
                         tint = colors.primary, modifier = Modifier.size(18.dp))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(server.name, style = MaterialTheme.typography.titleSmall,
+                    MaterialText(server.name, style = MaterialTheme.typography.titleSmall,
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                     val endpoint = preview?.endpoint ?: server.endpoints.firstOrNull().orEmpty()
                     MonoText(endpoint.removePrefix("https://"), maxLines = 1)
@@ -212,7 +215,7 @@ private fun ServerCard(server: SavedServer, preview: ServerPreview?, onOpen: () 
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 when {
                     preview?.online == false && preview.snapshot != null -> MonoText("Last known readings")
-                    preview?.snapshot?.system != null -> MonoText("Up ${formatUptime(preview.snapshot.system.uptime_seconds)}")
+                    preview?.snapshot?.system != null -> MonoText(stringResource(R.string.ui_fmt_uptime, formatUptime(preview.snapshot.system.uptime_seconds)))
                     else -> MonoText(server.username, maxLines = 1)
                 }
                 if (server.endpoints.size > 1) MonoText("+${server.endpoints.size - 1} addresses")

@@ -1,99 +1,98 @@
 <template>
   <div class="sites-page">
     <div class="page-header">
-      <h1 class="page-title">Sites</h1>
+      <h1 class="page-title">{{ t('nav.sites') }}</h1>
       <div class="header-actions">
-        <button class="add-btn secondary" @click="openDiscover">⟳ From nginx</button>
-        <button class="add-btn" @click="showForm = true">+ Add site</button>
+        <button class="add-btn secondary" @click="openDiscover">{{ t('ui.from_nginx') }}</button>
+        <button class="add-btn" @click="showForm = true">{{ t('ui.add_site') }}</button>
       </div>
     </div>
 
-    <div v-if="store.loading" class="state-msg">Loading…</div>
+    <div v-if="store.loading" class="state-msg">{{ t('ui.loading') }}</div>
     <div v-else-if="store.error" class="state-msg error">{{ store.error }}</div>
     <div v-else-if="store.sites.length === 0" class="state-msg muted">
-      No sites registered yet — add one to get started
+      {{ t('ui.no_sites_registered_yet_add_one_to_get_started') }}
     </div>
 
     <div v-else class="sites-grid">
       <SiteCard v-for="site in store.sites" :key="site.id" :site="site" />
     </div>
 
-    <BaseModal :open="showForm" title="Add Site" @close="cancelForm">
+    <BaseModal :open="showForm" :title="t('ui.add_site_2')" @close="cancelForm">
       <form class="site-form" @submit.prevent="submitForm">
         <div class="form-row">
-          <label class="form-label" for="site-name">Name</label>
-          <input id="site-name" v-model="form.name" class="form-input" placeholder="My Site" required autofocus />
+          <label class="form-label" for="site-name">{{ t('docker.name') }}</label>
+          <input id="site-name" v-model="form.name" class="form-input" :placeholder="t('ui.my_site')" required autofocus />
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-type">Type</label>
+          <label class="form-label" for="site-type">{{ t('ui.type_2') }}</label>
           <select id="site-type" v-model="form.type" class="form-input">
-            <option value="nginx">nginx</option>
-            <option value="python">python</option>
-            <option value="wordpress">wordpress</option>
-            <option value="nodejs">nodejs</option>
+            <option value="nginx">{{ t('ui.nginx') }}</option>
+            <option value="python">{{ t('ui.python') }}</option>
+            <option value="wordpress">{{ t('ui.wordpress') }}</option>
+            <option value="nodejs">{{ t('ui.nodejs') }}</option>
           </select>
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-manager">Service Manager</label>
+          <label class="form-label" for="site-manager">{{ t('ui.service_manager') }}</label>
           <select id="site-manager" v-model="form.service_manager" class="form-input">
-            <option value="systemd">systemd</option>
-            <option value="pm2">pm2</option>
+            <option value="systemd">{{ t('ui.systemd') }}</option>
+            <option value="pm2">{{ t('ui.pm2') }}</option>
           </select>
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-service">Service Name</label>
+          <label class="form-label" for="site-service">{{ t('ui.service_name') }}</label>
           <input
             id="site-service"
             v-model="form.service_name"
             class="form-input"
-            :placeholder="form.service_manager === 'systemd' ? 'nginx.service' : 'my-app'"
+            :placeholder="form.service_manager === 'systemd' ? t('ui.nginx_service') : 'my-app'"
             required
           />
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-config">Config File</label>
+          <label class="form-label" for="site-config">{{ t('ui.config_file') }}</label>
           <input id="site-config" v-model="form.config_file_path" class="form-input" placeholder="/etc/nginx/nginx.conf" />
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-logs">Log Paths</label>
-          <input id="site-logs" v-model="logPathsRaw" class="form-input" placeholder="/var/log/nginx/access.log, /var/log/nginx/error.log" />
-          <span class="form-hint">Comma-separated</span>
+          <label class="form-label" for="site-logs">{{ t('ui.log_paths') }}</label>
+          <input id="site-logs" v-model="logPathsRaw" class="form-input" :placeholder="t('ui.var_log_nginx_access_log_var_log_nginx_error')" />
+          <span class="form-hint">{{ t('ui.comma_separated') }}</span>
         </div>
 
         <div class="form-row">
-          <label class="form-label" for="site-description">Description</label>
-          <input id="site-description" v-model="form.description" class="form-input" placeholder="Optional" />
+          <label class="form-label" for="site-description">{{ t('ui.description') }}</label>
+          <input id="site-description" v-model="form.description" class="form-input" :placeholder="t('ui.optional')" />
         </div>
 
         <p v-if="formError" class="form-error">{{ formError }}</p>
 
         <div class="modal-actions">
-          <button type="button" class="btn-ghost" @click="cancelForm">Cancel</button>
+          <button type="button" class="btn-ghost" @click="cancelForm">{{ t('common.cancel') }}</button>
           <button type="submit" class="btn-primary" :disabled="submitting">
-            {{ submitting ? 'Saving…' : 'Add site' }}
+            {{ submitting ? t('settings.saving') : t('ui.add_site_3') }}
           </button>
         </div>
       </form>
     </BaseModal>
-    <BaseModal :open="showDiscover" title="Discover nginx sites" @close="showDiscover = false">
+    <BaseModal :open="showDiscover" :title="t('ui.discover_nginx_sites')" @close="showDiscover = false">
       <div class="discover-body">
-        <div v-if="discoverLoading" class="state-msg">Scanning…</div>
+        <div v-if="discoverLoading" class="state-msg">{{ t('ui.scanning_2') }}</div>
         <div v-else-if="discoverError" class="state-msg error">{{ discoverError }}</div>
         <div v-else-if="!discoverData?.nginx_available" class="state-msg muted">
-          /etc/nginx/sites-available not found on this server
+          {{ t('ui.etc_nginx_sites_available_not_found_on_this_server') }}
         </div>
         <div v-else-if="!discoverData.candidates.length" class="state-msg muted">
-          No config files found in /etc/nginx/sites-available
+          {{ t('ui.no_config_files_found_in_etc_nginx_sites_available') }}
         </div>
         <template v-else>
           <p class="discover-hint">
-            Select configs to import as sites. Already-registered configs are pre-checked and
-            will be skipped.
+            {{ t('ui.select_configs_to_import_as_sites_already_registered_configs') }}
           </p>
           <div class="candidate-list">
             <label
@@ -111,7 +110,7 @@
               <div class="cand-info">
                 <span class="cand-name">{{ c.name }}</span>
                 <span class="cand-path">{{ c.config_file_path }}</span>
-                <span v-if="c.already_exists" class="cand-exists">Already added</span>
+                <span v-if="c.already_exists" class="cand-exists">{{ t('ui.already_added') }}</span>
                 <span v-else-if="c.server_names.length" class="cand-meta">
                   {{ c.server_names.join(', ') }}
                 </span>
@@ -120,13 +119,13 @@
           </div>
           <p v-if="importError" class="form-error">{{ importError }}</p>
           <div class="modal-actions">
-            <button class="btn-ghost" @click="showDiscover = false">Cancel</button>
+            <button class="btn-ghost" @click="showDiscover = false">{{ t('common.cancel') }}</button>
             <button
               class="btn-primary"
               :disabled="importing || !selectedPaths.length"
               @click="doImport"
             >
-              {{ importing ? 'Importing…' : `Import ${selectedPaths.length}` }}
+              {{ importing ? t('ui.importing') : t('ui.import_length', { length: selectedPaths.length }) }}
             </button>
           </div>
         </template>
@@ -142,6 +141,10 @@ import SiteCard from '@/components/sites/SiteCard.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
 import { sitesApi } from '@/api/index'
 import type { SiteType, ServiceManager, NginxDiscoverResponse } from '@/types/sites'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const store = useSitesStore()
 
@@ -192,7 +195,7 @@ async function openDiscover() {
       .filter(c => !c.already_exists)
       .map(c => c.config_file_path)
   } catch (e: any) {
-    discoverError.value = e.response?.data?.detail || 'Failed to scan nginx'
+    discoverError.value = e.response?.data?.detail || t('ui.failed_to_scan_nginx')
   } finally {
     discoverLoading.value = false
   }
@@ -206,7 +209,7 @@ async function doImport() {
     showDiscover.value = false
     await store.fetchSites()
   } catch (e: any) {
-    importError.value = e.response?.data?.detail || 'Import failed'
+    importError.value = e.response?.data?.detail || t('ui.import_failed')
   } finally {
     importing.value = false
   }
@@ -232,7 +235,7 @@ async function submitForm() {
     })
     cancelForm()
   } catch (e: any) {
-    formError.value = e.response?.data?.detail || 'Failed to create site'
+    formError.value = e.response?.data?.detail || t('ui.failed_to_create_site')
   } finally {
     submitting.value = false
   }

@@ -1,19 +1,19 @@
 <template>
   <div class="detail-page">
-    <div v-if="loading" class="state-msg">Loading…</div>
-    <div v-else-if="!site" class="state-msg error">Site not found</div>
+    <div v-if="loading" class="state-msg">{{ t('ui.loading') }}</div>
+    <div v-else-if="!site" class="state-msg error">{{ t('ui.site_not_found') }}</div>
 
     <template v-else>
       <!-- Header -->
       <div class="detail-header">
         <div class="breadcrumb">
-          <router-link to="/sites" class="back-link">← Sites</router-link>
+          <router-link to="/sites" class="back-link">{{ t('ui.sites') }}</router-link>
           <span class="sep">/</span>
           <span class="site-name-crumb">{{ site.name }}</span>
         </div>
 
         <div class="header-right">
-          <button class="delete-btn" @click="confirmDelete">Delete</button>
+          <button class="delete-btn" @click="confirmDelete">{{ t('common.delete') }}</button>
         </div>
       </div>
 
@@ -23,7 +23,7 @@
         <span :class="['status-dot', statusClass(site.status?.status)]" />
         <span class="status-text">{{ site.status?.status ?? 'unknown' }}</span>
         <span v-if="site.status?.uptime" class="meta">· {{ site.status.uptime }}</span>
-        <span v-if="site.status?.pid" class="meta">pid {{ site.status.pid }}</span>
+        <span v-if="site.status?.pid" class="meta">{{ t('ui.pid') }} {{ site.status.pid }}</span>
         <span class="meta-sep">·</span>
         <span class="svc-badge">{{ site.service_manager }}</span>
         <span class="svc-name">{{ site.service_name }}</span>
@@ -37,7 +37,7 @@
           :class="['action-btn', `action-${act}`]"
           :disabled="actionLoading === act"
           @click="confirmAction(act)"
-        >{{ actionLoading === act ? '…' : act }}</button>
+        >{{ actionLoading === act ? '…' : t(`docker.${act}`) }}</button>
 
         <span v-if="actionOutput" class="action-output">{{ actionOutput }}</span>
       </div>
@@ -49,7 +49,7 @@
           :key="tab"
           :class="['tab-btn', { active: activeTab === tab }]"
           @click="activeTab = tab"
-        >{{ tab }}</button>
+        >{{ tab === 'logs' ? t('nav.logs') : t('ui.config_file') }}</button>
       </div>
 
       <!-- Tab content -->
@@ -79,6 +79,10 @@ import { useDialogStore } from '@/stores/dialog'
 import LogViewer from '@/components/sites/LogViewer.vue'
 import ConfigEditor from '@/components/sites/ConfigEditor.vue'
 import type { SiteResponse } from '@/types/sites'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const route = useRoute()
 const router = useRouter()
@@ -106,9 +110,9 @@ async function loadSite() {
 }
 
 const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; message: (name: string) => string; confirmLabel: string; variant: 'primary' | 'danger' }> = {
-  start: { title: 'Start site', message: (name) => `Start "${name}"?`, confirmLabel: 'Start', variant: 'primary' },
-  stop: { title: 'Stop site', message: (name) => `Stop "${name}"? This will take the site offline.`, confirmLabel: 'Stop', variant: 'danger' },
-  restart: { title: 'Restart site', message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: 'Restart', variant: 'primary' },
+  start: { title: t('ui.start_site'), message: (name) => `Start "${name}"?`, confirmLabel: t('docker.start'), variant: 'primary' },
+  stop: { title: t('ui.stop_site'), message: (name) => `Stop "${name}"? This will take the site offline.`, confirmLabel: t('docker.stop'), variant: 'danger' },
+  restart: { title: t('ui.restart_site'), message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
 async function confirmAction(act: string) {
@@ -150,9 +154,9 @@ function statusClass(s?: string) {
 async function confirmDelete() {
   if (!site.value) return
   const confirmed = await dialog.confirm({
-    title: 'Delete site',
-    message: `Delete "${site.value.name}"? This cannot be undone.`,
-    confirmLabel: 'Delete',
+    title: t('ui.delete_site'),
+    message: t('ui.delete_name_this_cannot_be_undone', { name: site.value.name }),
+    confirmLabel: t('common.delete'),
     variant: 'danger',
   })
   if (confirmed) await doDelete()

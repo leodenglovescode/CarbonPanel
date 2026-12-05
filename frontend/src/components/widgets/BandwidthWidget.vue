@@ -2,24 +2,24 @@
   <BaseCard>
     <template #header>
       <span class="card-title">{{ t('widgets.bandwidth') }}</span>
-      <span class="badge badge-gray">{{ network.length }} iface{{ network.length !== 1 ? 's' : '' }}</span>
+      <span class="badge badge-gray">{{ t('ui.count_iface', { count: network.length }) }}</span>
     </template>
 
-    <div v-if="!network.length" class="no-data">No interfaces.</div>
+    <div v-if="!network.length" class="no-data">{{ t('ui.no_interfaces') }}</div>
 
     <div v-else class="bw-list">
       <div v-for="iface in visibleNetwork" :key="iface.interface" class="bw-row">
         <div class="iface-name">{{ iface.interface }}</div>
         <div class="bw-bars">
           <div class="bw-bar-item">
-            <span class="bw-lbl rx">↓ rx</span>
+            <span class="bw-lbl rx">{{ t('ui.rx') }}</span>
             <div class="bar-track">
               <div class="bar-fill rx-fill" :style="{ width: rxPct(iface) + '%' }" />
             </div>
             <span class="bw-val">{{ fmtTotal(iface.rx_total_mb) }}</span>
           </div>
           <div class="bw-bar-item">
-            <span class="bw-lbl tx">↑ tx</span>
+            <span class="bw-lbl tx">{{ t('ui.tx') }}</span>
             <div class="bar-track">
               <div class="bar-fill tx-fill" :style="{ width: txPct(iface) + '%' }" />
             </div>
@@ -29,7 +29,7 @@
       </div>
 
       <button v-if="extraCount > 0 || expanded" class="show-more" @click="expanded = !expanded">
-        {{ expanded ? '▲ Show less' : `▼ +${extraCount} more` }}
+        {{ expanded ? t('ui.show_less') : t('ui.extracount_more', { extraCount: extraCount }) }}
       </button>
     </div>
   </BaseCard>
