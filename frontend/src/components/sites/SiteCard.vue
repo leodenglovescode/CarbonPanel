@@ -33,6 +33,9 @@
         :disabled="actionLoading === act"
         @click="confirmAction(act)"
       >{{ actionLoading === act ? '…' : t(`docker.${act}`) }}</button>
+      <button type="button" class="action-btn remove-site" :disabled="removing" @click="remove">
+        {{ t('ui.remove') }}
+      </button>
     </div>
   </div>
 </template>
@@ -41,7 +44,7 @@
 import { ref } from 'vue'
 import { useSitesStore } from '@/stores/sites'
 import { useDialogStore } from '@/stores/dialog'
-import type { SiteResponse } from '@/types/sites'
+import type { SiteResponse, SiteAction } from '@/types/sites'
 import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
@@ -51,6 +54,7 @@ const props = defineProps<{ site: SiteResponse }>()
 const store = useSitesStore()
 const dialog = useDialogStore()
 const actionLoading = ref<string | null>(null)
+const removing = ref(false)
 const actions = ['start', 'stop', 'restart'] as const
 
 const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; message: (name: string) => string; confirmLabel: string; variant: 'primary' | 'danger' }> = {
@@ -59,8 +63,8 @@ const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; mess
   restart: { title: t('ui.restart_site'), message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
-async function confirmAction(act: string) {
-  const cfg = ACTION_CONFIRM[act as 'start' | 'stop' | 'restart']
+async function confirmAction(act: SiteAction) {
+  const cfg = ACTION_CONFIRM[act]
   const confirmed = await dialog.confirm({
     title: cfg.title,
     message: cfg.message(props.site.name),
@@ -71,10 +75,19 @@ async function confirmAction(act: string) {
   await runAction(act)
 }
 
-async function runAction(act: string) {
+async function runAction(act: SiteAction) {
   actionLoading.value = act
   await store.runAction(props.site.id, act)
   actionLoading.value = null
+}
+
+async function remove() {
+  removing.value = true
+  try {
+    await store.confirmRemoveSite(props.site)
+  } finally {
+    removing.value = false
+  }
 }
 
 function statusClass(s?: string) {
@@ -157,7 +170,8 @@ function statusClass(s?: string) {
 
 .description { font-size: 10px; color: var(--fg-dim); line-height: 1.4; }
 
-.actions { display: flex; gap: 5px; position: relative; z-index: 2; }
+.remove-site { margin-inline-start: auto; }
+.actions { display: flex; flex-wrap: wrap; gap: 5px; position: relative; z-index: 2; }
 .action-btn {
   flex: 1;
   background: none;

@@ -12,7 +12,7 @@ _PRESET_SOURCES: dict[str, list[str]] = {
     "syslog":   ["tail", "-n", "100", "-f", "/var/log/syslog"],
     "auth":     ["tail", "-n", "100", "-f", "/var/log/auth.log"],
     "kern":     ["tail", "-n", "100", "-f", "/var/log/kern.log"],
-    "journalctl": ["journalctl", "-n", "100", "-f", "--no-pager", "--output=short-iso"],
+    "journalctl": ["journalctl", "-q", "-n", "100", "-f", "--no-pager", "--output=short-iso"],
 }
 
 _MAX_CUSTOM_PATH_LEN = 256
@@ -58,57 +58,79 @@ async def logs_ws(ws: WebSocket, source: str = "journalctl"):
 
     await ws.accept()
 
-    proc = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=asyncio.subprocess.PIPE,
-        stderr=asyncio.subprocess.STDOUT,
-    )
-
-    async def _read_lines() -> None:
-        assert proc.stdout is not None
-        async for raw in proc.stdout:
-            # Checked per line, not just at connect: this stream carries
-            # auth.log and syslog, and an operator who revokes a session
-            # expects it cut off now rather than whenever the token expires.
-            if is_jti_revoked(jti):
-                break
-            line = raw.decode(errors="replace").rstrip("\n")
-            try:
-                await ws.send_text(json.dumps({"type": "line", "text": line}))
-            except Exception:
-                break
-
-    async def _wait_disconnect() -> None:
-        try:
-            while True:
-                await ws.receive_text()
-        except WebSocketDisconnect:
-            pass
-        except Exception:
-            pass
-
-    read_task = asyncio.create_task(_read_lines())
-    disc_task = asyncio.create_task(_wait_disconnect())
-
-    done, pending = await asyncio.wait(
-        [read_task, disc_task],
-        return_when=asyncio.FIRST_COMPLETED,
-    )
-
-    for t in pending:
-        t.cancel()
-
-    if proc.returncode is None:
-        try:
-            proc.terminate()
-        except ProcessLookupError:
-            pass
-        try:
-            await asyncio.wait_for(proc.wait(), timeout=3)
-        except asyncio.TimeoutError:
-            proc.kill()
+    async def send_error(message: str) -> None:
+        await ws.send_json({"type": "error", "msg": message})
 
     try:
+        proc = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+    except OSError as exc:
+        await send_error(str(exc))
         await ws.close()
-    except Exception:
+        return
+
+    async def read_lines() -> None:
+        assert proc.stdout is not None
+        async for raw in proc.stdout:
+            if is_jti_revoked(jti):
+                return
+            try:
+                await ws.send_json({
+                    "type": "line", "text": raw.decode(errors="replace").rstrip("\n"),
+                })
+            except (WebSocketDisconnect, OSError):
+                return
+
+    async def read_errors() -> str:
+        assert proc.stderr is not None
+        detail = bytearray()
+        while chunk := await proc.stderr.read(4096):
+            detail.extend(chunk[:max(0, 4096 - len(detail))])
+        return detail.decode(errors="replace").strip()
+
+    async def wait_disconnect() -> None:
+        while not is_jti_revoked(jti):
+            try:
+                await asyncio.wait_for(ws.receive_text(), timeout=5)
+            except TimeoutError:
+                continue
+            except WebSocketDisconnect:
+                return
+
+    lines = asyncio.create_task(read_lines())
+    errors = asyncio.create_task(read_errors())
+
+    async def stream_logs() -> None:
+        _, detail = await asyncio.gather(lines, errors)
+        await proc.wait()
+        if proc.returncode and not is_jti_revoked(jti):
+            await send_error(detail or f"{cmd[0]} exited with status {proc.returncode}.")
+
+    stream = asyncio.create_task(stream_logs())
+    disconnect = asyncio.create_task(wait_disconnect())
+    try:
+        done, _ = await asyncio.wait((stream, disconnect), return_when=asyncio.FIRST_COMPLETED)
+        if stream in done:
+            await stream
+    except (WebSocketDisconnect, OSError, ValueError):
         pass
+    finally:
+        for task in (stream, disconnect, lines, errors):
+            task.cancel()
+        await asyncio.gather(stream, disconnect, lines, errors, return_exceptions=True)
+        if proc.returncode is None:
+            try:
+                proc.terminate()
+                await asyncio.wait_for(proc.communicate(), timeout=3)
+            except TimeoutError:
+                proc.kill()
+                await proc.communicate()
+            except ProcessLookupError:
+                await proc.communicate()
+        try:
+            await ws.close()
+        except (RuntimeError, WebSocketDisconnect):
+            pass

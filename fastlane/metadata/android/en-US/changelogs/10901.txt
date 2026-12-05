@@ -1,0 +1,1 @@
+Remove site entries from the app. System Services opens on Starred, and Storage hides empty RAID sections. SMART rescans now handle the server response and show readings for drives without a mounted filesystem. Ports shows listening addresses and adds Local only and Network-bound filters. Use with the updated CarbonPanel server for all changes.

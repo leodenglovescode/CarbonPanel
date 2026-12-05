@@ -199,3 +199,13 @@ restore_release_sudoers "$2"
     assert "-n 150 --output=short-iso" in policy.read_text()
     assert "/usr/bin/docker start *" in policy.read_text()
     assert policy.stat().st_mode & 0o777 == 0o440
+
+
+@pytest.mark.parametrize("args", [[], ["-a"], ["/dev/sda1"], ["/etc/passwd"], ["/dev/sda", "-a"]])
+def test_smart_helper_rejects_non_device_arguments(tmp_path, args):
+    source = INSTALLER.read_text().split("<<'SMART_HELPER'\n", 1)[1].split("\nSMART_HELPER", 1)[0]
+    helper = tmp_path / "carbonpanel-smart"
+    helper.write_text(source)
+    result = subprocess.run(["bash", str(helper), *args], capture_output=True, text=True)
+    assert result.returncode == 2
+    assert "Unsupported CarbonPanel SMART request" in result.stderr

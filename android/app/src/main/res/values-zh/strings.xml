@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">向 %1$s（PID %2$s）发送 SIGTERM？</string>
     <string name="ui_fmt_kill_port_process">终止监听端口 %3$s 的进程 %1$s（PID %2$s）？</string>
     <string name="ui_fmt_delete_job">删除“%1$s”？它将从 crontab 中移除。</string>
+    <string name="remove_site">移除站点</string>
+    <string name="remove_site_confirmation">从 CarbonPanel 移除“%1$s”？此操作仅移除面板中的记录。</string>
+    <string name="remove_site_failed">无法移除站点。</string>
+    <string name="network_bound">绑定到网络</string>
+    <string name="local_only">仅本地</string>
+    <string name="filter_apps_by_address">搜索端口、进程或地址</string>
+    <string name="disk_unmounted">未挂载文件系统</string>
+    <string name="ui_all">所有的</string>
 </resources>

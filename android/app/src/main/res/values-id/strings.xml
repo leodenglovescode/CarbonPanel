@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">Mengirim SIGTERM ke %1$s (PID %2$s)?</string>
     <string name="ui_fmt_kill_port_process">Membunuh %1$s (PID %2$s) mendengarkan di port %3$s?</string>
     <string name="ui_fmt_delete_job">Menghapus \"%1$s\"? Ini menghapus dari crontab.</string>
+    <string name="remove_site">Hapus situs</string>
+    <string name="remove_site_confirmation">Hapus “%1$s” dari CarbonPanel? Hanya entri di panel yang akan dihapus.</string>
+    <string name="remove_site_failed">Situs tidak dapat dihapus.</string>
+    <string name="network_bound">Terikat ke jaringan</string>
+    <string name="local_only">Hanya lokal</string>
+    <string name="filter_apps_by_address">Cari port, proses, atau alamat</string>
+    <string name="disk_unmounted">Tidak ada sistem berkas yang terpasang</string>
+    <string name="ui_all">Semuanya</string>
 </resources>

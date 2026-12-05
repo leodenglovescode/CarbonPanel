@@ -235,7 +235,10 @@ function filterServicesForTab(items: SystemServiceResponse[], tab: ServiceTab) {
   return items
 }
 
+let serviceRequest = 0
+
 async function loadServices(tab: ServiceTab = activeTab.value) {
+  const request = ++serviceRequest
   loading.value = true
   error.value = ''
   try {
@@ -243,21 +246,11 @@ async function loadServices(tab: ServiceTab = activeTab.value) {
       tab === 'all' || tab === 'starred' || tab === 'timers',
       tab === 'starred',
     )
-    services.value = filterServicesForTab(res.data, tab)
+    if (request === serviceRequest) services.value = filterServicesForTab(res.data, tab)
   } catch (e: any) {
-    error.value = e.response?.data?.detail || t('ui.failed_to_load_system_services')
+    if (request === serviceRequest) error.value = e.response?.data?.detail || t('ui.failed_to_load_system_services')
   } finally {
-    loading.value = false
-  }
-}
-
-async function loadInitialServices() {
-  activeTab.value = 'starred'
-  await loadServices('starred')
-
-  if (services.value.length === 0) {
-    activeTab.value = 'managed'
-    await loadServices('managed')
+    if (request === serviceRequest) loading.value = false
   }
 }
 
@@ -476,7 +469,7 @@ function statusClass(state: string) {
 }
 
 onMounted(() => {
-  void loadInitialServices()
+  void loadServices()
 })
 </script>
 

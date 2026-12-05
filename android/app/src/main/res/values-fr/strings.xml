@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">Envoyer SIGTERM au %1$s (PID %2$s) ?</string>
     <string name="ui_fmt_kill_port_process">Tuer %1$s (PID %2$s) écoutant sur le port %3$s ?</string>
     <string name="ui_fmt_delete_job">Supprimer le \"%1$s\" ? Cela le supprime du crontab.</string>
+    <string name="remove_site">Retirer le site</string>
+    <string name="remove_site_confirmation">Retirer « %1$s » de CarbonPanel ? Seule son entrée dans le panneau sera retirée.</string>
+    <string name="remove_site_failed">Impossible de retirer le site.</string>
+    <string name="network_bound">À l’écoute sur le réseau</string>
+    <string name="local_only">Local uniquement</string>
+    <string name="filter_apps_by_address">Rechercher des ports, des processus ou des adresses</string>
+    <string name="disk_unmounted">Aucun système de fichiers monté</string>
+    <string name="ui_all">Tout le monde</string>
 </resources>

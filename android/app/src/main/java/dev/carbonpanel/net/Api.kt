@@ -178,10 +178,10 @@ interface Api {
     // ── disks ──────────────────────────────────────────────────────────────
 
     @GET("api/v1/disks")
-    suspend fun disks(): List<DiskInfo>
+    suspend fun disks(@Query("include_unmounted") includeUnmounted: Boolean = false): List<DiskInfo>
 
     @POST("api/v1/disks/smart/refresh")
-    suspend fun refreshSmart(): ActionResponse
+    suspend fun refreshSmart(): Unit
 
     @POST("api/v1/disks/unmount")
     suspend fun unmount(@Body body: UnmountRequest): ActionResponse
@@ -215,7 +215,11 @@ interface Api {
     suspend fun clearAppLabel(@Path("port") port: Int): ActionResponse
 
     @POST("api/v1/apps/{port}/kill")
-    suspend fun killApp(@Path("port") port: Int, @Body body: KillRequest): ActionResponse
+    suspend fun killApp(
+        @Path("port") port: Int,
+        @Query("pid") pid: Int,
+        @Query("protocol") protocol: String,
+    ): ActionResponse
 
     // ── processes ──────────────────────────────────────────────────────────
 

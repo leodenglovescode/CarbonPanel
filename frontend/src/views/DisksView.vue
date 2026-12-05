@@ -33,6 +33,7 @@
       </button>
     </div>
 
+    <p v-if="smartError" class="state-msg error" role="alert">{{ smartError }}</p>
     <div v-if="loading" class="state-msg">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
     <div v-else-if="filteredDisks.length === 0" class="state-msg muted">{{ t('ui.no_disks_in_this_filter') }}</div>
@@ -59,36 +60,30 @@
               <div class="disk-device">{{ disk.device }}</div>
             </div>
             <div class="disk-meta">
-              <span class="meta-badge">{{ disk.fstype }}</span>
+              <span v-if="disk.fstype" class="meta-badge">{{ disk.fstype }}</span>
               <span :class="['meta-badge', `badge-bus-${disk.bus_type}`]">{{ disk.bus_type }}</span>
               <span v-if="disk.is_removable" class="meta-badge badge-removable">{{ t('ui.removable') }}</span>
               <span
                 v-if="disk.smart"
-                :class="['meta-badge', smartHealthClass(disk.smart.health)]"
+                :class="['meta-badge', smartHealthClass(disk.smart.error ? 'UNKNOWN' : disk.smart.health)]"
                 :title="disk.smart.error || undefined"
               >
-                {{ disk.smart.health }}
-              </span>
-              <span
-                v-if="disk.smart?.health_percentage != null"
-                :class="['meta-badge', smartScoreClass(disk.smart.health_percentage, disk.smart.health_assessment)]"
-                :title="t('ui.estimated_health_expand_for_calculation_details')"
-              >
-                {{ fmtHealth(disk.smart.health_percentage) }}{{ t('ui.health') }}
+                {{ disk.smart.error || disk.smart.health === 'UNKNOWN' ? t('ui.not_reported') : disk.smart.health }}
               </span>
               <span v-if="disk.smart?.temperature_c != null" class="meta-badge badge-temp">
                 {{ disk.smart.temperature_c }}°C
               </span>
             </div>
             <div class="disk-mount-row">
-              <span class="disk-mount">→ {{ disk.mountpoint }}</span>
+              <span v-if="disk.mounted !== false" class="disk-mount">→ {{ disk.mountpoint }}</span>
+              <span v-else class="disk-mount">{{ t('ui.disk_unmounted') }}</span>
               <span v-if="disk.extra_mounts.length" class="extra-mounts">
                 +{{ t('ui.count_more', { count: disk.extra_mounts.length }) }}
               </span>
             </div>
           </div>
 
-          <div class="disk-right">
+          <div v-if="disk.mounted !== false" class="disk-right">
             <div class="disk-usage-row">
               <span class="usage-numbers">
                 <span class="used-val">{{ display.fmtStorage(disk.used_gb) }}</span>
@@ -129,18 +124,6 @@
                 {{ disk.smart.error }}
               </div>
               <template v-else>
-                <div class="health-summary">
-                  <div :class="['health-score', smartScoreClass(disk.smart.health_percentage, disk.smart.health_assessment)]">
-                    <strong>{{ fmtHealth(disk.smart.health_percentage) }}<small v-if="disk.smart.health_percentage != null">%</small></strong>
-                    <span>{{ t('ui.health_2') }}</span>
-                  </div>
-                  <div class="health-copy">
-                    <div class="health-heading">{{ disk.smart.health_assessment }}</div>
-                    <p>{{ disk.smart.health_basis }}</p>
-                    <p class="health-disclaimer">{{ t('ui.smart_percentages_are_estimates_not_a_guarantee_against_failure') }}</p>
-                  </div>
-                </div>
-
                 <div class="smart-section-title">{{ t('ui.drive_identity_lifetime') }}</div>
                 <div class="smart-grid">
                   <div class="smart-item">
@@ -165,8 +148,8 @@
                   </div>
                   <div class="smart-item">
                     <span class="si-label">{{ t('ui.smart_overall_status') }}</span>
-                    <span :class="['si-val', 'si-health', smartHealthClass(disk.smart.health)]">
-                      {{ disk.smart.health }}
+                    <span :class="['si-val', 'si-health', smartHealthClass(disk.smart.error ? 'UNKNOWN' : disk.smart.health)]">
+                      {{ disk.smart.error || disk.smart.health === 'UNKNOWN' ? t('ui.not_reported') : disk.smart.health }}
                     </span>
                   </div>
                   <div v-if="disk.smart.drive_type !== 'nvme' && disk.smart.temperature_c != null" class="smart-item">
@@ -229,10 +212,6 @@
                       <span :class="['si-val', (disk.smart.critical_warning ?? 0) > 0 ? 'text-danger' : '']">
                         {{ fmtCriticalWarning(disk.smart.critical_warning) }}
                       </span>
-                    </div>
-                    <div v-if="disk.smart.health_percentage != null" class="smart-item">
-                      <span class="si-label">{{ t('ui.estimated_health') }}</span>
-                      <span class="si-val">{{ fmtHealth(disk.smart.health_percentage) }}%</span>
                     </div>
                     <div v-if="disk.smart.rated_endurance_tbw != null" class="smart-item">
                       <span class="si-label">{{ t('ui.rated_endurance') }}</span>
@@ -307,10 +286,6 @@
                 <template v-else-if="disk.smart.drive_type === 'ssd'">
                   <div class="smart-section-title">{{ t('ui.ssd_endurance') }}</div>
                   <div class="smart-grid">
-                    <div v-if="disk.smart.health_percentage != null" class="smart-item">
-                      <span class="si-label">{{ t('ui.estimated_health') }}</span>
-                      <span class="si-val">{{ fmtHealth(disk.smart.health_percentage) }}%</span>
-                    </div>
                     <div v-if="disk.smart.wear_percentage_used != null" class="smart-item">
                       <span class="si-label">{{ t('ui.device_reported_endurance_used') }}</span>
                       <span class="si-val">{{ disk.smart.wear_percentage_used }}%</span>
@@ -356,7 +331,7 @@
             </div>
             <div v-else class="smart-panel smart-unavailable">
               <div class="panel-label">SMART</div>
-              <span class="smart-na">{{ t('ui.not_yet_scanned_click_scan_smart_above') }}</span>
+              <span class="smart-na">{{ t('ui.not_reported') }}</span>
             </div>
 
             <!-- Extra mounts -->
@@ -368,7 +343,7 @@
             </div>
 
             <!-- Actions -->
-            <div class="actions-panel">
+            <div v-if="disk.mounted !== false" class="actions-panel">
               <div class="panel-label">{{ t('ui.actions') }}</div>
               <div class="action-row">
                 <button
@@ -426,6 +401,7 @@ const actionBusy = ref<string | null>(null)
 const actionOutput = ref<Record<string, string>>({})
 const actionError = ref<Record<string, boolean>>({})
 const smartBusy = ref(false)
+const smartError = ref('')
 
 const tabs = [
   { key: 'physical' as const, label: t('ui.physical') },
@@ -465,10 +441,13 @@ async function load() {
 
 async function runSmartScan() {
   smartBusy.value = true
+  smartError.value = ''
   try {
     await disksApi.refreshSmart()
     await load()
-  } catch { /* ignore */ } finally {
+  } catch (error: any) {
+    smartError.value = error.response?.data?.detail || t('ui.smart_scan_failed')
+  } finally {
     smartBusy.value = false
   }
 }
@@ -496,17 +475,6 @@ function smartHealthClass(health: string) {
   return 'badge-health-unknown'
 }
 
-function smartScoreClass(score: number | null, assessment?: string) {
-  if (score == null) return 'score-unknown'
-  if (assessment === 'Critical' || (!assessment && score < 30)) return 'score-danger'
-  if (
-    assessment === 'Warning'
-    || assessment === 'Attention'
-    || (!assessment && score < 80)
-  ) return 'score-warning'
-  return 'score-ok'
-}
-
 function smartCounterClass(smart: NonNullable<DiskInfo['smart']>, value: number | null) {
   if (!value || value <= 0) return ''
   return smart.health_assessment === 'Critical' ? 'text-danger' : 'text-warning'
@@ -521,10 +489,6 @@ function hasSectorData(smart: DiskInfo['smart']) {
   )
 }
 
-function fmtHealth(value: number | null) {
-  return value == null ? '—' : value.toFixed(1)
-}
-
 function fmtPercent(value: number, decimals: number) {
   return value.toFixed(decimals)
 }
@@ -534,12 +498,13 @@ function fmtTbw(value: number) {
 }
 
 function fmtCriticalWarning(value: number | null) {
-  if (!value) return 'None'
+  if (value == null) return t('ui.not_reported')
+  if (value === 0) return t('ui.none')
   return '0x' + value.toString(16).padStart(2, '0').toUpperCase()
 }
 
 function fmtCount(value: number | null) {
-  return value == null ? 'Not reported' : value.toLocaleString()
+  return value == null ? t('ui.not_reported') : value.toLocaleString()
 }
 
 function fmtBytes(bytes: number) {
@@ -775,30 +740,10 @@ onMounted(load)
   line-height: 1.5;
 }
 
-.health-summary {
-  display: flex; align-items: center; gap: 14px; padding: 10px 12px; margin-bottom: 14px;
-  background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius-sm);
-}
-.health-score {
-  width: 94px; min-width: 94px; height: 70px; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; border: 1px solid currentColor; border-radius: var(--radius);
-}
-.health-score strong { font-size: 24px; line-height: 1; }
-.health-score strong small { font-size: 12px; }
-.health-score span { margin-top: 5px; font-size: 8px; text-transform: uppercase; letter-spacing: 0.06em; }
-.health-copy { min-width: 0; }
-.health-heading { font-size: 13px; font-weight: 700; color: var(--fg); margin-bottom: 3px; }
-.health-copy p { font-size: 10px; line-height: 1.45; color: var(--fg-muted); }
-.health-copy .health-disclaimer { color: var(--fg-dim); margin-top: 4px; }
-.score-ok { color: var(--accent); border-color: var(--accent-border); background: var(--accent-dim); }
-.score-warning { color: var(--warning); border-color: rgba(255,170,0,0.35); background: var(--warning-dim); }
-.score-danger { color: var(--danger); border-color: rgba(255,68,68,0.35); background: var(--danger-dim); }
-.score-unknown { color: var(--fg-dim); border-color: var(--border); background: var(--bg-badge); }
 .smart-section-title {
   margin: 14px 0 8px; padding-bottom: 4px; border-bottom: 1px solid var(--border-subtle);
   font-size: 9px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.07em; color: var(--fg-muted);
 }
-.health-summary + .smart-section-title { margin-top: 0; }
 .health-notes {
   margin: 14px 0 0; padding: 8px 10px 8px 26px; border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm); background: var(--bg-card);
@@ -872,8 +817,6 @@ onMounted(load)
   .disk-left { min-width: unset; width: 100%; }
   .disk-right { width: 100%; }
   .expand-arrow { align-self: flex-start; margin-left: auto; }
-  .health-summary { align-items: flex-start; }
-  .health-score { width: 82px; min-width: 82px; }
   .smart-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 

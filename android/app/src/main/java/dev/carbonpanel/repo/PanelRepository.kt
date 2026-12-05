@@ -138,7 +138,7 @@ class PanelRepository(private val context: Context) {
     // ── system services ────────────────────────────────────────────────────
 
     suspend fun services(includeAll: Boolean = false) =
-        call { it.systemServices(includeAll = includeAll) }
+        call { it.systemServices(includeAll = includeAll, starredOnly = !includeAll) }
 
     suspend fun serviceAction(name: String, action: String) = call { api ->
         val r = api.systemServiceAction(name, ServiceActionRequest(action))
@@ -156,6 +156,10 @@ class PanelRepository(private val context: Context) {
 
     suspend fun sites() = call { it.sites() }
     suspend fun site(id: String) = call { it.site(id) }
+    suspend fun deleteSite(id: String) = call { api ->
+        val response = api.deleteSite(id)
+        if (!response.isSuccessful) throw retrofit2.HttpException(response)
+    }
     suspend fun siteConfig(id: String) = call { it.siteConfig(id) }
     suspend fun writeSiteConfig(id: String, content: String) =
         call { it.writeSiteConfig(id, ConfigWriteRequest(content)) }
@@ -169,7 +173,7 @@ class PanelRepository(private val context: Context) {
 
     // ── disks ──────────────────────────────────────────────────────────────
 
-    suspend fun disks() = call { it.disks() }
+    suspend fun disks() = call { it.disks(includeUnmounted = true) }
     suspend fun raid() = call { it.nasInventory().raid }
     suspend fun refreshSmart() = call { it.refreshSmart() }
     suspend fun unmount(mountpoint: String) = call { api ->
@@ -194,8 +198,10 @@ class PanelRepository(private val context: Context) {
     suspend fun setAppLabel(port: Int, label: String) =
         call { it.setAppLabel(port, LabelRequest(label)) }
     suspend fun clearAppLabel(port: Int) = call { it.clearAppLabel(port) }
-    suspend fun killApp(port: Int, force: Boolean) =
-        call { it.killApp(port, KillRequest(force)) }
+    suspend fun killApp(port: Int, pid: Int, protocol: String) = call { api ->
+        val result = api.killApp(port, pid, protocol)
+        if (!result.success) error(result.output.ifBlank { "Kill failed" })
+    }
     suspend fun killProcess(pid: Int, force: Boolean) = call { api ->
         val r = api.killProcess(pid, KillRequest(force))
         if (!r.success) error(r.message.ifBlank { "Kill failed" })

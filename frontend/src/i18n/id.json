@@ -939,5 +939,17 @@
   "ui.file_image": "Gambar",
   "ui.file_video": "Video",
   "ui.file_audio": "Audio",
-  "ui.file_text": "Teks / kode"
+  "ui.file_text": "Teks / kode",
+  "ui.remove_site": "Hapus situs",
+  "ui.remove_site_confirmation": "Hapus “{name}” dari CarbonPanel? Hanya entri di panel yang akan dihapus.",
+  "ui.failed_to_remove_site": "Situs tidak dapat dihapus.",
+  "ui.bind_scope": "Cakupan pengikatan",
+  "ui.network_bound": "Terikat ke jaringan",
+  "ui.local_only": "Hanya lokal",
+  "ui.bound_addresses": "Alamat pendengar",
+  "ui.filter_apps_by_address": "Cari port, proses, atau alamat",
+  "ui.common_port_use": "Penggunaan umum port",
+  "ui.disk_unmounted": "Tidak ada sistem berkas yang terpasang",
+  "ui.smart_scan_failed": "Pemindaian SMART gagal.",
+  "ui.none": "Tidak ada"
 }

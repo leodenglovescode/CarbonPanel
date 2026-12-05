@@ -212,7 +212,8 @@ data class SiteResponse(
     val updated_at: String = "",
     val status: SiteStatus? = null,
 ) {
-    val isRunning: Boolean get() = status?.status.equals("running", ignoreCase = true)
+    val isRunning: Boolean get() = status?.status.equals("running", ignoreCase = true) ||
+        status?.status.equals("active", ignoreCase = true)
 }
 
 @Serializable data class SiteActionRequest(val action: String)
@@ -277,6 +278,7 @@ data class DiskInfo(
     val can_unmount: Boolean = false,
     val bus_type: String = "",
     val smart: SmartResult? = null,
+    val mounted: Boolean = true,
 )
 
 @Serializable data class UnmountRequest(val mountpoint: String)
@@ -315,6 +317,8 @@ data class AppInfo(
     val cmdline: String = "",
     val auto_label: String = "",
     val custom_label: String? = null,
+    val bound_addresses: List<String> = emptyList(),
+    val binding_scope: String = "",
 ) {
     val label: String get() = custom_label?.takeIf { it.isNotBlank() } ?: auto_label
 }

@@ -1,8 +1,12 @@
 import asyncio
+import socket
+from collections import defaultdict
+from ipaddress import ip_address
+from typing import Literal
 
 import psutil
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -61,6 +65,8 @@ class AppInfo(BaseModel):
     cmdline: str
     auto_label: str
     custom_label: str | None
+    bound_addresses: list[str] = Field(default_factory=list)
+    binding_scope: Literal["local", "network", "unknown"] = "unknown"
 
 
 class LabelRequest(BaseModel):
@@ -72,52 +78,69 @@ class ActionResponse(BaseModel):
     output: str
 
 
-def _get_listening_apps(labels: dict[int, str]) -> list[AppInfo]:
+def _socket_protocol(connection) -> str | None:
+    if not connection.laddr:
+        return None
+    if connection.type == socket.SOCK_STREAM and connection.status == psutil.CONN_LISTEN:
+        return "tcp"
+    if connection.type == socket.SOCK_DGRAM and not connection.raddr:
+        return "udp"
+    return None
+
+
+def _binding_scope(addresses: list[str]) -> Literal["local", "network", "unknown"]:
+    if not addresses:
+        return "unknown"
     try:
-        conns = psutil.net_connections(kind="inet")
-    except psutil.AccessDenied:
-        conns = []
+        for address in addresses:
+            parsed = ip_address(address.split("%", 1)[0])
+            mapped = getattr(parsed, "ipv4_mapped", None)
+            if not (mapped or parsed).is_loopback:
+                return "network"
+    except ValueError:
+        return "unknown"
+    return "local"
 
-    seen: set[tuple[int, str]] = set()
-    results: list[AppInfo] = []
 
-    for c in conns:
-        if c.status != psutil.CONN_LISTEN:
-            continue
-        port = c.laddr.port
-        proto = "tcp" if c.type == 1 else "udp"
-        key = (port, proto)
-        if key in seen:
-            continue
-        seen.add(key)
+def _process_details(pid: int) -> tuple[str, str, str]:
+    try:
+        proc = psutil.Process(pid)
+        with proc.oneshot():
+            return proc.name(), proc.username(), " ".join(proc.cmdline()[:6])
+    except (psutil.NoSuchProcess, psutil.AccessDenied):
+        return "", "", ""
 
-        pid = c.pid
-        pname = ""
-        user = ""
-        cmdline = ""
-        if pid:
-            try:
-                p = psutil.Process(pid)
-                pname = p.name()
-                user = p.username()
-                cmd = p.cmdline()
-                cmdline = " ".join(cmd[:6]) if cmd else ""
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
 
-        results.append(AppInfo(
+def _get_listening_apps(labels: dict[int, str]) -> list[AppInfo]:
+    bindings = defaultdict(list)
+    for connection in psutil.net_connections(kind="inet"):
+        if protocol := _socket_protocol(connection):
+            bindings[connection.laddr.port, protocol].append(connection)
+
+    processes: dict[int, tuple[str, str, str]] = {}
+    apps: list[AppInfo] = []
+    for (port, protocol), sockets in sorted(bindings.items()):
+        addresses = sorted({item.laddr.ip for item in sockets})
+        owners = {item.pid for item in sockets}
+        pid = next(iter(owners)) if len(owners) == 1 else None
+        pname, user, cmdline = "", "", ""
+        if pid is not None:
+            if pid not in processes:
+                processes[pid] = _process_details(pid)
+            pname, user, cmdline = processes[pid]
+        apps.append(AppInfo(
             port=port,
-            protocol=proto,
+            protocol=protocol,
             pid=pid,
             process_name=pname,
             user=user,
             cmdline=cmdline,
             auto_label=WELL_KNOWN.get(port, ""),
             custom_label=labels.get(port),
+            bound_addresses=addresses,
+            binding_scope=_binding_scope(addresses),
         ))
-
-    results.sort(key=lambda x: x.port)
-    return results
+    return apps
 
 
 @router.get("", response_model=list[AppInfo])
@@ -128,9 +151,10 @@ async def list_apps(
     rows = (await db.execute(select(AppLabel))).scalars().all()
     labels = {r.port: r.label for r in rows}
 
-    loop = asyncio.get_event_loop()
-    apps = await loop.run_in_executor(None, lambda: _get_listening_apps(labels))
-    return apps
+    try:
+        return await asyncio.to_thread(_get_listening_apps, labels)
+    except psutil.AccessDenied:
+        raise HTTPException(status_code=403, detail="Insufficient permissions to read sockets")
 
 
 @router.put("/{port}/label", response_model=ActionResponse)
@@ -167,25 +191,34 @@ async def delete_label(
 async def kill_process(
     port: int,
     _: User = Depends(get_current_user),
+    pid: int | None = None,
+    protocol: Literal["tcp", "udp"] | None = None,
 ):
-    loop = asyncio.get_event_loop()
     try:
-        conns = await loop.run_in_executor(None, lambda: psutil.net_connections(kind="inet"))
+        connections = await asyncio.to_thread(psutil.net_connections, kind="inet")
     except psutil.AccessDenied:
         raise HTTPException(status_code=403, detail="Insufficient permissions to read connections")
 
-    conn = next(
-        (c for c in conns if c.laddr.port == port and c.status == psutil.CONN_LISTEN and c.pid),
-        None,
-    )
-    if not conn:
+    owners = set()
+    for connection in connections:
+        kind = _socket_protocol(connection)
+        if kind and (protocol is None or kind == protocol) and connection.laddr.port == port:
+            owners.add(connection.pid)
+    if not owners:
         raise HTTPException(status_code=404, detail=f"No listening process found on port {port}")
+    if len(owners) != 1 or None in owners or (pid is not None and pid not in owners):
+        raise HTTPException(
+            status_code=409,
+            detail="The port owner changed or could not be identified. Refresh Apps.",
+        )
+    owner = owners.pop()
+    assert owner is not None
 
     try:
-        proc = psutil.Process(conn.pid)
+        proc = psutil.Process(owner)
         pname = proc.name()
         proc.terminate()
-        return ActionResponse(success=True, output=f"Sent SIGTERM to {pname} (PID {conn.pid})")
+        return ActionResponse(success=True, output=f"Sent SIGTERM to {pname} (PID {owner})")
     except psutil.NoSuchProcess:
         raise HTTPException(status_code=404, detail="Process no longer exists")
     except psutil.AccessDenied:

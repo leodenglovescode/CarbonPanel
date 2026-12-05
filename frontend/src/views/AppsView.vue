@@ -10,6 +10,20 @@
       </button>
     </div>
 
+    <div class="scope-filters" :aria-label="t('ui.bind_scope')">
+      <button
+        v-for="scope in scopes"
+        :key="scope.key"
+        type="button"
+        class="scope-filter"
+        :aria-pressed="scopeFilter === scope.key"
+        @click="scopeFilter = scope.key"
+      >
+        <span>{{ scope.label }}</span>
+        <strong>{{ scopeCount(scope.key) }}</strong>
+      </button>
+    </div>
+
     <div class="filter-row">
       <div class="tabs-row">
         <button
@@ -27,7 +41,7 @@
         <input
           v-model="search"
           class="search-input"
-          :placeholder="t('ui.filter_by_port_name_label')"
+          :placeholder="t('ui.filter_apps_by_address')"
         />
       </div>
     </div>
@@ -42,8 +56,7 @@
         <span class="col-proto">{{ t('ui.proto') }}</span>
         <span class="col-label">{{ t('ui.label') }}</span>
         <span class="col-process">{{ t('ui.process') }}</span>
-        <span class="col-user">{{ t('ui.user') }}</span>
-        <span class="col-pid">{{ t('ui.pid') }}</span>
+        <span class="col-binding">{{ t('ui.bind_scope') }}</span>
         <span class="col-actions"></span>
       </div>
 
@@ -89,8 +102,7 @@
           <span class="col-process">
             <span class="process-name" :title="app.cmdline">{{ app.process_name || '—' }}</span>
           </span>
-          <span class="col-user">{{ app.user || '—' }}</span>
-          <span class="col-pid">{{ app.pid ?? '—' }}</span>
+          <span class="col-binding" :data-scope="app.binding_scope">{{ scopeLabel(app.binding_scope) }}</span>
           <span class="col-actions">
             <button
               type="button"
@@ -115,11 +127,23 @@
           <div v-if="expandedKey === appKey(app)" class="row-detail">
             <div class="detail-grid">
               <div class="detail-item">
+                <span class="detail-label">{{ t('ui.bound_addresses') }}</span>
+                <span class="detail-val" dir="ltr">{{ app.bound_addresses?.join(', ') || t('ui.not_reported') }}</span>
+              </div>
+              <div v-if="app.process_name" class="detail-item">
+                <span class="detail-label">{{ t('ui.process') }}</span>
+                <span class="detail-val">{{ app.process_name }}</span>
+              </div>
+              <div v-if="app.pid" class="detail-item">
+                <span class="detail-label">PID</span>
+                <span class="detail-val">{{ app.pid }}<template v-if="app.user"> · {{ app.user }}</template></span>
+              </div>
+              <div class="detail-item">
                 <span class="detail-label">{{ t('ui.cmdline') }}</span>
                 <span class="detail-val">{{ app.cmdline || '—' }}</span>
               </div>
               <div v-if="app.auto_label && app.custom_label" class="detail-item">
-                <span class="detail-label">{{ t('ui.autodetected') }}</span>
+                <span class="detail-label">{{ t('ui.common_port_use') }}</span>
                 <span class="detail-val">{{ app.auto_label }}</span>
               </div>
             </div>
@@ -155,18 +179,33 @@ const apps = ref<AppInfo[]>([])
 const loading = ref(false)
 const error = ref('')
 const activeTab = ref<'all' | 'tcp' | 'udp' | 'labeled'>('all')
+type Scope = 'all' | 'network' | 'local'
+const scopeFilter = ref<Scope>('all')
 const search = ref('')
 const expandedKey = ref<string | null>(null)
 const editingPort = ref<number | null>(null)
 const editLabel = ref('')
 const killBusy = ref<number | null>(null)
 
-const tabs = [
+const tabs = computed(() => [
   { key: 'all' as const, label: t('ui.all_2') },
   { key: 'tcp' as const, label: 'TCP' },
   { key: 'udp' as const, label: 'UDP' },
   { key: 'labeled' as const, label: t('ui.labeled') },
-]
+])
+const scopes = computed(() => [
+  { key: 'all' as const, label: t('ui.all_2') },
+  { key: 'network' as const, label: t('ui.network_bound') },
+  { key: 'local' as const, label: t('ui.local_only') },
+])
+
+function scopeLabel(scope: AppInfo['binding_scope']) {
+  return scope === 'network' ? t('ui.network_bound') : scope === 'local' ? t('ui.local_only') : t('common.unknown')
+}
+
+function scopeCount(scope: Scope) {
+  return scope === 'all' ? apps.value.length : apps.value.filter(app => app.binding_scope === scope).length
+}
 
 function appKey(a: AppInfo) {
   return `${a.port}-${a.protocol}`
@@ -176,7 +215,7 @@ function tabCount(key: string) {
   if (key === 'all') return apps.value.length
   if (key === 'tcp') return apps.value.filter(a => a.protocol === 'tcp').length
   if (key === 'udp') return apps.value.filter(a => a.protocol === 'udp').length
-  if (key === 'labeled') return apps.value.filter(a => a.custom_label || a.auto_label).length
+  if (key === 'labeled') return apps.value.filter(a => a.custom_label).length
   return 0
 }
 
@@ -184,16 +223,20 @@ const filteredApps = computed(() => {
   let list = apps.value
   if (activeTab.value === 'tcp') list = list.filter(a => a.protocol === 'tcp')
   else if (activeTab.value === 'udp') list = list.filter(a => a.protocol === 'udp')
-  else if (activeTab.value === 'labeled') list = list.filter(a => a.custom_label || a.auto_label)
+  else if (activeTab.value === 'labeled') list = list.filter(a => a.custom_label)
+  if (scopeFilter.value !== 'all') list = list.filter(a => a.binding_scope === scopeFilter.value)
 
   if (search.value.trim()) {
-    const q = search.value.toLowerCase()
+    const q = search.value.trim().toLowerCase()
     list = list.filter(a =>
       String(a.port).includes(q) ||
       a.process_name.toLowerCase().includes(q) ||
       (a.custom_label || '').toLowerCase().includes(q) ||
       (a.auto_label || '').toLowerCase().includes(q) ||
-      (a.user || '').toLowerCase().includes(q),
+      a.user.toLowerCase().includes(q) ||
+      a.cmdline.toLowerCase().includes(q) ||
+      String(a.pid ?? '').includes(q) ||
+      a.bound_addresses?.some(address => address.toLowerCase().includes(q)),
     )
   }
   return list
@@ -236,7 +279,7 @@ async function saveLabel(app: AppInfo) {
   }
   try {
     await appsApi.setLabel(app.port, label)
-    app.custom_label = label
+    apps.value.filter(item => item.port === app.port).forEach(item => { item.custom_label = label })
     cancelEdit()
   } catch (e: any) {
     error.value = e.response?.data?.detail || t('ui.failed_to_save_label')
@@ -246,7 +289,7 @@ async function saveLabel(app: AppInfo) {
 async function removeLabel(app: AppInfo) {
   try {
     await appsApi.deleteLabel(app.port)
-    app.custom_label = null
+    apps.value.filter(item => item.port === app.port).forEach(item => { item.custom_label = null })
   } catch (e: any) {
     error.value = e.response?.data?.detail || t('ui.failed_to_remove_label')
   }
@@ -263,9 +306,10 @@ async function confirmKill(app: AppInfo) {
 }
 
 async function doKill(app: AppInfo) {
+  if (app.pid == null) return
   killBusy.value = app.port
   try {
-    const { data } = await appsApi.kill(app.port)
+    const { data } = await appsApi.kill(app.port, app.pid, app.protocol)
     if (!data.success) {
       await dialog.alert({ title: t('ui.kill_failed'), message: data.output || t('ui.the_process_could_not_be_stopped'), variant: 'danger' })
     }
@@ -296,7 +340,7 @@ onMounted(load)
 .refresh-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 
 .filter-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
-.tabs-row { display: flex; gap: 4px; }
+.tabs-row { display: flex; flex-wrap: wrap; gap: 4px; }
 .tab-btn {
   background: none; border: 1px solid var(--border); color: var(--fg-muted);
   font-family: var(--font); font-size: 11px; padding: 5px 10px; border-radius: 3px;
@@ -328,19 +372,9 @@ onMounted(load)
 
 .table-head {
   display: grid;
-  grid-template-columns: 60px 54px 1fr 140px 100px 60px 96px;
+  grid-template-columns: 55px 52px minmax(0, 1fr) minmax(0, 1fr) minmax(88px, 1fr) auto;
   padding: 6px 12px;
   font-size: 9px; text-transform: uppercase; letter-spacing: 0.07em; color: var(--fg-dim);
-}
-
-@media (max-width: 640px) {
-  .apps-page { padding: 12px; gap: 12px; }
-  .filter-row { flex-direction: column; align-items: stretch; }
-  .search-wrap { max-width: 100%; }
-  .table-head { grid-template-columns: 58px 50px 1fr 1fr 80px; padding: 6px 10px; }
-  .row-main { grid-template-columns: 58px 50px 1fr 1fr 80px; padding: 8px 10px; }
-  .col-user, .col-pid { display: none; }
-  .process-name { max-width: 100%; }
 }
 
 .app-row {
@@ -355,7 +389,7 @@ onMounted(load)
 
 .row-main {
   display: grid;
-  grid-template-columns: 60px 54px 1fr 140px 100px 60px 96px;
+  grid-template-columns: 55px 52px minmax(0, 1fr) minmax(0, 1fr) minmax(88px, 1fr) auto;
   align-items: center; padding: 6px 12px;
   transition: background var(--transition);
 }
@@ -396,8 +430,8 @@ onMounted(load)
 .label-cancel-btn { color: var(--fg-dim); }
 
 .process-name { font-size: 12px; color: var(--fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; display: block; }
-.col-user { font-size: 11px; color: var(--fg-muted); }
-.col-pid { font-size: 11px; color: var(--fg-dim); }
+.col-binding { font-size: 11px; color: var(--fg-muted); overflow-wrap: anywhere; }
+.col-binding[data-scope="network"] { color: var(--info); }
 
 .col-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; }
 .expand-btn {
@@ -438,4 +472,24 @@ onMounted(load)
 .expand-enter-from, .expand-leave-to { opacity: 0; max-height: 0; }
 .expand-enter-to, .expand-leave-from { opacity: 1; max-height: 200px; }
 
+.scope-filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.scope-filter {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  padding: 10px; color: var(--fg-muted); background: var(--surface-glass);
+  border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer;
+  font: 11px var(--font); text-align: start;
+}
+.scope-filter strong { color: var(--fg); font-size: 16px; }
+.scope-filter:hover, .scope-filter[aria-pressed="true"] { border-color: var(--accent-border); }
+.scope-filter[aria-pressed="true"] strong { color: var(--accent); }
+.table-head, .row-main { gap: 6px; }
+
+@media (max-width: 640px) {
+  .apps-page { padding: 12px; gap: 12px; }
+  .filter-row { flex-direction: column; align-items: stretch; }
+  .search-wrap { max-width: 100%; }
+  .table-head, .row-main { grid-template-columns: 39px 38px minmax(0, 1fr) minmax(55px, 1fr) auto; padding-inline: 8px; }
+  .col-process { display: none; }
+  .kill-btn { padding-inline: 4px; }
+}
 </style>

@@ -939,5 +939,17 @@
   "ui.file_image": "छवि",
   "ui.file_video": "वीडियो",
   "ui.file_audio": "ऑडियो",
-  "ui.file_text": "टेक्स्ट / कोड"
+  "ui.file_text": "टेक्स्ट / कोड",
+  "ui.remove_site": "साइट हटाएँ",
+  "ui.remove_site_confirmation": "CarbonPanel से “{name}” हटाएँ? इससे केवल पैनल की प्रविष्टि हटेगी।",
+  "ui.failed_to_remove_site": "साइट हटाई नहीं जा सकी।",
+  "ui.bind_scope": "बाइंडिंग का दायरा",
+  "ui.network_bound": "नेटवर्क से बँधा",
+  "ui.local_only": "केवल स्थानीय",
+  "ui.bound_addresses": "सुनने के पते",
+  "ui.filter_apps_by_address": "पोर्ट, प्रोसेस या पते खोजें",
+  "ui.common_port_use": "पोर्ट का आम उपयोग",
+  "ui.disk_unmounted": "कोई फ़ाइल सिस्टम माउंट नहीं है",
+  "ui.smart_scan_failed": "SMART स्कैन विफल रहा।",
+  "ui.none": "कोई नहीं"
 }

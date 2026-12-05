@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">SIGTERM पर %1$s (PID %2$s) भेजें?</string>
     <string name="ui_fmt_kill_port_process">%1$s (PID %2$s) को बंदरगाह %3$s पर सुनने के लिए मार?</string>
     <string name="ui_fmt_delete_job">\"%1$s\" को हटाएं? यह crontab से इसे हटा देता है।</string>
+    <string name="remove_site">साइट हटाएँ</string>
+    <string name="remove_site_confirmation">CarbonPanel से “%1$s” हटाएँ? इससे केवल पैनल की प्रविष्टि हटेगी।</string>
+    <string name="remove_site_failed">साइट हटाई नहीं जा सकी।</string>
+    <string name="network_bound">नेटवर्क से बँधा</string>
+    <string name="local_only">केवल स्थानीय</string>
+    <string name="filter_apps_by_address">पोर्ट, प्रोसेस या पते खोजें</string>
+    <string name="disk_unmounted">कोई फ़ाइल सिस्टम माउंट नहीं है</string>
+    <string name="ui_all">सब कुछ</string>
 </resources>

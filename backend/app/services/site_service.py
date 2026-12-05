@@ -24,6 +24,7 @@ from sqlalchemy import func, inspect, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 _NGINX_SITES_AVAILABLE = Path("/etc/nginx/sites-available")
+_NGINX_SITES_ENABLED = Path("/etc/nginx/sites-enabled")
 
 _SYSTEMD_SHOW_PROPERTIES = [
     "Id",
@@ -572,9 +573,58 @@ async def get_site_traffic(site_id: str, log_path: str, minutes: int = 30) -> di
     }
 
 
+def _enabled_nginx_configs() -> set[Path] | None:
+    """Return active config targets when nginx's enabled directory is readable."""
+    try:
+        targets = set()
+        for entry in _NGINX_SITES_ENABLED.iterdir():
+            if entry.name.startswith("."):
+                continue
+            try:
+                targets.add(entry.resolve(strict=True))
+            except (FileNotFoundError, RuntimeError):
+                # Broken or looping symlinks cannot be loaded by nginx.
+                continue
+        return targets
+    except OSError:
+        return None
+
+
+def _visible_sites(sites: list[Site]) -> list[Site]:
+    tracked = {
+        site.id: Path(site.config_file_path)
+        for site in sites
+        if site.type == "nginx"
+        and site.config_file_path
+        and Path(site.config_file_path).parent in (_NGINX_SITES_AVAILABLE, _NGINX_SITES_ENABLED)
+    }
+    if not tracked:
+        return sites
+
+    enabled = _enabled_nginx_configs()
+    hidden = set()
+    for site_id, path in tracked.items():
+        try:
+            target = path.resolve(strict=True)
+        except (FileNotFoundError, RuntimeError):
+            # Only treat an absent entry as definitive when its directory is accessible.
+            try:
+                if os.access(path.parent, os.R_OK | os.X_OK):
+                    hidden.add(site_id)
+            except OSError:
+                pass
+        except OSError:
+            continue
+        else:
+            if enabled is not None and target not in enabled:
+                hidden.add(site_id)
+
+    return [site for site in sites if site.id not in hidden]
+
+
 async def list_sites(db: AsyncSession) -> list[Site]:
     result = await db.execute(select(Site).order_by(Site.created_at))
-    return list(result.scalars().all())
+    return await asyncio.to_thread(_visible_sites, list(result.scalars().all()))
 
 
 async def get_site(db: AsyncSession, site_id: str) -> Site | None:
@@ -867,9 +917,12 @@ async def discover_nginx_sites(db: AsyncSession) -> NginxDiscoverResponse:
     result = await db.execute(select(Site.config_file_path))
     existing_paths = {row[0] for row in result.fetchall() if row[0]}
 
+    enabled = await asyncio.to_thread(_enabled_nginx_configs)
     candidates: list[NginxSiteCandidate] = []
     for cfg in sorted(_NGINX_SITES_AVAILABLE.iterdir()):
         if cfg.name.startswith(".") or not cfg.is_file():
+            continue
+        if enabled is not None and cfg.resolve() not in enabled:
             continue
         server_names, log_paths = _parse_nginx_config(cfg)
         name = next((n for n in server_names if not n.startswith("*")), cfg.name)

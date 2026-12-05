@@ -939,5 +939,17 @@
   "ui.file_image": "تصویر",
   "ui.file_video": "ویڈیو",
   "ui.file_audio": "آڈیو",
-  "ui.file_text": "متن / کوڈ"
+  "ui.file_text": "متن / کوڈ",
+  "ui.remove_site": "سائٹ ہٹائیں",
+  "ui.remove_site_confirmation": "CarbonPanel سے ”{name}“ ہٹائیں؟ صرف پینل کی انٹری ہٹائی جائے گی۔",
+  "ui.failed_to_remove_site": "سائٹ ہٹائی نہیں جا سکی۔",
+  "ui.bind_scope": "بائنڈنگ کا دائرہ",
+  "ui.network_bound": "نیٹ ورک سے منسلک",
+  "ui.local_only": "صرف مقامی",
+  "ui.bound_addresses": "سننے کے پتے",
+  "ui.filter_apps_by_address": "پورٹس، پراسیسز یا پتے تلاش کریں",
+  "ui.common_port_use": "پورٹ کا عام استعمال",
+  "ui.disk_unmounted": "کوئی فائل سسٹم ماؤنٹ نہیں ہے",
+  "ui.smart_scan_failed": "SMART اسکین ناکام ہو گیا۔",
+  "ui.none": "کوئی نہیں"
 }

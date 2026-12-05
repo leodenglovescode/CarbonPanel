@@ -646,10 +646,16 @@ ensure_service_account() {
   if getent group docker >/dev/null 2>&1 && id -nG "$SERVICE_USER" | grep -qw docker; then
     gpasswd -d "$SERVICE_USER" docker >/dev/null 2>&1 || true
   fi
-  # Add service user to the disk group so smartctl can read SMART data directly
-  # without any sudo — safer than a sudoers rule.
-  if getent group disk >/dev/null 2>&1; then
-    usermod -aG disk "$SERVICE_USER" 2>/dev/null || true
+
+}
+
+ensure_journal_access() {
+  # The authenticated journal viewer reads the system journal directly.
+  # Keep ordinary log files under their existing permissions.
+  if getent group systemd-journal >/dev/null 2>&1 &&
+    ! id -nG "$SERVICE_USER" | grep -qw systemd-journal; then
+    usermod -aG systemd-journal "$SERVICE_USER" ||
+      warn "Could not grant journal access to $SERVICE_USER."
   fi
 }
 
@@ -981,6 +987,7 @@ EOF
 }
 
 write_backend_service() {
+  ensure_journal_access
   if ! uses_systemd; then
     write_sysv_service
     return
@@ -1024,6 +1031,44 @@ exec /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C \
 LVM_HELPER
   chown root:root /usr/local/libexec/carbonpanel-lvm
   chmod 755 /usr/local/libexec/carbonpanel-lvm
+}
+
+write_smart_helper() {
+  local helper=/usr/local/libexec/carbonpanel-smart candidate
+  install -d -o root -g root -m 755 "$(dirname "$helper")"
+  candidate="$(mktemp "${helper}.XXXXXX")"
+  cat > "$candidate" <<'SMART_HELPER'
+#!/bin/bash
+set -eu
+reject() { echo "Unsupported CarbonPanel SMART request" >&2; exit 2; }
+[[ $# -ge 1 && $# -le 2 ]] || reject
+device=$1
+[[ "$device" =~ ^/dev/(sd[a-z]+|hd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)$ ]] || reject
+name=${device##*/}
+[[ -b "$device" && ! -L "$device" && -d "/sys/block/$name" ]] || reject
+if [[ "$name" =~ ^nvme[0-9]+n[0-9]+$ ]]; then
+  [[ $# -eq 1 ]] || reject
+  args=(-H -A -i -j)
+else
+  args=(-a -j)
+  if [[ $# -eq 2 ]]; then
+    [[ "$2" == sat && "$name" =~ ^sd[a-z]+$ ]] || reject
+    sysfs=$(/usr/bin/realpath -e -- "/sys/block/$name") || reject
+    [[ "$sysfs" == */usb[0-9]*/* ]] || reject
+    args+=(-d sat)
+  fi
+fi
+for binary in /usr/sbin/smartctl /usr/bin/smartctl /sbin/smartctl; do
+  if [[ -x "$binary" ]]; then
+    exec /usr/bin/env -i HOME=/root PATH=/usr/sbin:/usr/bin:/sbin:/bin LC_ALL=C "$binary" "${args[@]}" "$device"
+  fi
+done
+echo "smartctl not installed" >&2
+exit 2
+SMART_HELPER
+  chown root:root "$candidate"
+  chmod 755 "$candidate"
+  mv -f "$candidate" "$helper"
 }
 
 write_docker_helper() {
@@ -1072,7 +1117,7 @@ HELPER
 # fixed at 150 lines in api/system.py. Docker arguments are checked by the
 # root-owned helper, so no sudoers argument wildcards are needed.
 sudoers_rules() {
-  printf '%s\n' "${SERVICE_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block ${UPDATE_CHECK_SERVICE}, /usr/bin/systemctl start --no-block ${UPDATE_SERVICE}, /usr/bin/journalctl -u ${UPDATE_CHECK_SERVICE} -u ${UPDATE_SERVICE} --no-pager -n 150 --output=short-iso, ${DOCKER_HELPER}, /usr/local/libexec/carbonpanel-lvm pvs, /usr/local/libexec/carbonpanel-lvm vgs, /usr/local/libexec/carbonpanel-lvm lvs, /usr/local/libexec/carbonpanel-updater check, /usr/local/libexec/carbonpanel-updater update, /usr/local/libexec/carbonpanel-updater status, /usr/local/libexec/carbonpanel-updater logs"
+  printf '%s\n' "${SERVICE_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block ${UPDATE_CHECK_SERVICE}, /usr/bin/systemctl start --no-block ${UPDATE_SERVICE}, /usr/bin/journalctl -u ${UPDATE_CHECK_SERVICE} -u ${UPDATE_SERVICE} --no-pager -n 150 --output=short-iso, ${DOCKER_HELPER}, /usr/local/libexec/carbonpanel-lvm pvs, /usr/local/libexec/carbonpanel-lvm vgs, /usr/local/libexec/carbonpanel-lvm lvs, /usr/local/libexec/carbonpanel-smart, /usr/local/libexec/carbonpanel-updater check, /usr/local/libexec/carbonpanel-updater update, /usr/local/libexec/carbonpanel-updater status, /usr/local/libexec/carbonpanel-updater logs"
 }
 
 write_sudoers() {
@@ -1136,6 +1181,7 @@ PYCONFIG
 
 write_update_services() {
   write_lvm_helper
+  write_smart_helper
   if ! uses_systemd; then
     write_sysv_updater
     write_sudoers
@@ -1824,18 +1870,10 @@ fix_carbonpanel() {
     ok "${SERVICE_USER} is not in the docker group"
   fi
 
-  # ── Disk group (smartctl SMART data) ─────────────────────────────────────
-  log "Checking disk group membership (smartctl)..."
-  if ! getent group disk >/dev/null 2>&1; then
-    warn "Disk group not found — skipping SMART fix."
-  else
-    if id -nG "$SERVICE_USER" | grep -qw disk; then
-      ok "${SERVICE_USER} is already in the disk group"
-    else
-      usermod -aG disk "$SERVICE_USER"
-      ok "Added ${BOLD}${SERVICE_USER}${NC} to the disk group (enables SMART monitoring)"
-      fixed=1
-    fi
+  log "Checking system journal access..."
+  ensure_journal_access
+  if ! command_exists smartctl; then
+    run_silent apt-get install -y smartmontools || warn "smartctl unavailable; install smartmontools to read SMART."
   fi
 
   # ── nginx log access (ACL, scoped — not the adm group) ────────────────────
@@ -1876,6 +1914,7 @@ fix_carbonpanel() {
     write_sysv_updater
   fi
   write_lvm_helper
+  write_smart_helper
   write_docker_helper
   local expected_sudoers
   expected_sudoers="$(sudoers_rules)"

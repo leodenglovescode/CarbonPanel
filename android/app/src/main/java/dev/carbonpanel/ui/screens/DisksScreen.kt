@@ -92,7 +92,7 @@ fun DisksScreen(viewModel: PanelViewModel) {
         val (pseudo, real) = disks.partition {
             it.is_virtual || isPseudoMount(it.mountpoint, it.device, it.fstype)
         }
-        items(real, key = { it.mountpoint }) { disk ->
+        items(real, key = { if (it.mounted) it.mountpoint else it.device }) { disk ->
             DiskCard(disk, disk.mountpoint in busy) { unmountTarget = disk.mountpoint }
         }
         if (pseudo.isNotEmpty()) {
@@ -142,33 +142,36 @@ private fun DiskCard(disk: DiskInfo, busy: Boolean, onUnmount: () -> Unit) {
         ) {
             Column(Modifier.weight(1f)) {
                 Text(
-                    disk.mountpoint,
+                    if (disk.mounted) disk.mountpoint else disk.device,
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                MonoText("${disk.device} · ${disk.fstype}", maxLines = 1)
+                if (disk.mounted) MonoText("${disk.device} · ${disk.fstype}", maxLines = 1)
+                else MonoText(stringResource(R.string.disk_unmounted))
             }
-            Text(
-                "%.0f%%".format(disk.usage_percent),
-                style = MaterialTheme.typography.bodyMedium,
-                color = usageColor(disk.usage_percent),
-            )
+            if (disk.mounted) {
+                Text(
+                    "%.0f%%".format(disk.usage_percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = usageColor(disk.usage_percent),
+                )
+            }
         }
 
-        Meter(disk.usage_percent)
+        if (disk.mounted) {
+            Meter(disk.usage_percent)
+            MonoText(
+                "${formatGb(disk.used_gb)} used · ${formatGb(disk.free_gb)} free · " +
+                    "${formatGb(disk.total_gb)} total",
+            )
+            MonoText(stringResource(R.string.ui_fmt_disk_activity, formatRate(disk.read_mb_s), formatRate(disk.write_mb_s)))
 
-        MonoText(
-            "${formatGb(disk.used_gb)} used · ${formatGb(disk.free_gb)} free · " +
-                "${formatGb(disk.total_gb)} total",
-        )
-        MonoText(stringResource(R.string.ui_fmt_disk_activity, formatRate(disk.read_mb_s), formatRate(disk.write_mb_s)))
-
-        // Bind mounts into snap dirs are noise for the same reason the snap
-        // mounts themselves are.
-        val extras = disk.extra_mounts.filterNot { isPseudoMount(it) }
-        if (extras.isNotEmpty()) {
-            MonoText(stringResource(R.string.ui_fmt_other_mounts, extras.joinToString(", ")), maxLines = 2)
+            // Ignore extra bind mounts into snap directories.
+            val extras = disk.extra_mounts.filterNot { isPseudoMount(it) }
+            if (extras.isNotEmpty()) {
+                MonoText(stringResource(R.string.ui_fmt_other_mounts, extras.joinToString(", ")), maxLines = 2)
+            }
         }
 
         disk.smart?.let { smart ->
@@ -182,10 +185,13 @@ private fun DiskCard(disk: DiskInfo, busy: Boolean, onUnmount: () -> Unit) {
                 if (smart.error != null) {
                     StatusPill("Unavailable", MaterialTheme.colorScheme.onSurfaceVariant)
                 } else {
-                    StatusPill(
-                        smart.health.ifBlank { "Unknown" },
-                        if (smart.isHealthy) Accent else Danger,
-                    )
+                    val health = smart.health.ifBlank { "Unknown" }
+                    val color = when {
+                        smart.isHealthy -> Accent
+                        health.equals("FAILED", ignoreCase = true) -> Danger
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    }
+                    StatusPill(health, color)
                 }
             }
             if (smart.error != null) {
