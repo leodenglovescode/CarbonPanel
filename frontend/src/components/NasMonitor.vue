@@ -1,9 +1,9 @@
 <template>
-  <section id="nas-monitor" class="nas-monitor" aria-label="NAS storage overview">
+  <section id="nas-monitor" class="nas-monitor" :aria-label="t('ui.nas_storage_overview')">
     <header class="overview-header">
       <div>
-        <h2>Storage overview</h2>
-        <p class="subtitle">RAID arrays, volume groups &amp; cooling</p>
+        <h2>{{ t('ui.storage_overview') }}</h2>
+        <p class="subtitle">{{ t('ui.raid_arrays_volume_groups_cooling') }}</p>
       </div>
       <div class="refresh-controls">
         <span class="updated-at" aria-live="polite">{{ updatedLabel }}</span>
@@ -11,28 +11,28 @@
           <svg :class="{ spinning: busy }" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
             <path d="M20 7v5h-5M4 17v-5h5" /><path d="M6.1 7a7 7 0 0 1 11.5-1L20 9M4 15l2.4 3A7 7 0 0 0 17.9 17" />
           </svg>
-          {{ busy ? 'Refreshing…' : 'Refresh' }}
+          {{ busy ? t('ui.refreshing') : t('common.refresh') }}
         </button>
       </div>
     </header>
 
     <p v-if="error" role="alert" class="notice error-notice">{{ error }}</p>
     <div v-if="!data" class="initial-state" role="status">
-      {{ busy ? 'Reading storage information…' : 'Storage information is not available yet.' }}
+      {{ busy ? t('ui.reading_storage_information') : t('ui.storage_information_is_not_available_yet') }}
     </div>
 
     <template v-else>
       <div class="storage-grid">
-        <section class="storage-panel" aria-label="RAID arrays">
+        <section class="storage-panel" :aria-label="t('ui.raid_arrays')">
           <header class="panel-header">
             <span class="section-mark" aria-hidden="true">MD</span>
-            <div class="panel-heading"><h3>RAID arrays</h3><span>Linux software RAID</span></div>
+            <div class="panel-heading"><h3>{{ t('ui.raid_arrays') }}</h3><span>{{ t('ui.linux_software_raid') }}</span></div>
             <span class="count-badge">{{ data.raid.arrays.length }}</span>
           </header>
           <div class="panel-body">
             <div v-if="!data.raid.arrays.length" class="empty-state">
-              <strong>No arrays detected</strong>
-              <p>Linux MD arrays will appear here. Hardware RAID controllers are not included.</p>
+              <strong>{{ t('ui.no_arrays_detected') }}</strong>
+              <p>{{ t('ui.linux_md_arrays_will_appear_here_hardware_raid_controllers') }}</p>
             </div>
             <article v-for="array in data.raid.arrays" :key="array.device" class="array-card">
               <div class="item-heading">
@@ -45,76 +45,76 @@
                 </span>
               </div>
               <dl class="array-stats">
-                <div><dt>Usable capacity</dt><dd>{{ bytes(array.size_bytes) }}</dd></div>
-                <div><dt>Member devices</dt><dd>{{ array.members.length }}<span v-if="array.raid_disks != null"> · {{ array.raid_disks }} slots</span></dd></div>
-                <div><dt>Degraded devices</dt><dd :class="{ 'danger-text': (array.degraded ?? 0) > 0 }">{{ array.degraded ?? 'Unknown' }}</dd></div>
+                <div><dt>{{ t('ui.usable_capacity') }}</dt><dd>{{ bytes(array.size_bytes) }}</dd></div>
+                <div><dt>{{ t('ui.member_devices') }}</dt><dd>{{ array.members.length }}<span v-if="array.raid_disks != null"> · {{ t('ui.count_slots', { count: array.raid_disks }) }}</span></dd></div>
+                <div><dt>{{ t('ui.degraded_devices') }}</dt><dd :class="{ 'danger-text': (array.degraded ?? 0) > 0 }">{{ array.degraded ?? t('common.unknown') }}</dd></div>
               </dl>
 
               <div v-if="syncActive(array)" class="sync-progress">
-                <div class="progress-caption"><span>{{ humanize(array.sync_action) }}</span><strong>{{ array.sync_percent == null ? 'In progress' : `${array.sync_percent.toFixed(1)}%` }}</strong></div>
-                <div v-if="array.sync_percent != null" class="progress-track" role="progressbar" :aria-label="`${array.device} synchronization`" :aria-valuenow="clampPercent(array.sync_percent)" aria-valuemin="0" aria-valuemax="100">
+                <div class="progress-caption"><span>{{ humanize(array.sync_action) }}</span><strong>{{ array.sync_percent == null ? t('ui.in_progress') : `${array.sync_percent.toFixed(1)}%` }}</strong></div>
+                <div v-if="array.sync_percent != null" class="progress-track" role="progressbar" :aria-label="t('ui.device_synchronization', { device: array.device })" :aria-valuenow="clampPercent(array.sync_percent)" aria-valuemin="0" aria-valuemax="100">
                   <span class="progress-fill sync-fill" :style="{ width: `${clampPercent(array.sync_percent)}%` }" />
                 </div>
               </div>
-              <div class="members-heading"><span>Array members</span><span class="quiet">{{ syncCaption(array) }}</span></div>
-              <div v-if="!array.members.length" class="small-empty">No member details reported.</div>
+              <div class="members-heading"><span>{{ t('ui.array_members') }}</span><span class="quiet">{{ syncCaption(array) }}</span></div>
+              <div v-if="!array.members.length" class="small-empty">{{ t('ui.no_member_details_reported') }}</div>
               <div v-for="member in array.members" :key="member.device" class="member-row">
                 <svg class="drive-icon" width="17" height="19" viewBox="0 0 20 22" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><rect x="3" y="2" width="14" height="18" rx="2" /><circle cx="10" cy="9" r="3" /><path d="m10 9 3 4M6 17h3m3 0h2" /></svg>
                 <div class="member-identity"><span :title="member.device">{{ member.device }}</span><small>{{ slotLabel(member.slot) }}</small></div>
                 <span class="member-state" :class="`tone-${memberTone(member.state)}`">{{ humanize(member.state) }}</span>
               </div>
               <details class="technical-details">
-                <summary>Array details</summary>
-                <dl class="detail-list"><div><dt>Kernel state</dt><dd>{{ array.state || 'Not reported' }}</dd></div><div><dt>Sync action</dt><dd>{{ array.sync_action || 'Not reported' }}</dd></div></dl>
+                <summary>{{ t('ui.array_details') }}</summary>
+                <dl class="detail-list"><div><dt>{{ t('ui.kernel_state') }}</dt><dd>{{ array.state || t('ui.not_reported') }}</dd></div><div><dt>{{ t('ui.sync_action') }}</dt><dd>{{ array.sync_action || t('ui.not_reported') }}</dd></div></dl>
               </details>
             </article>
-            <details v-if="data.raid.errors.length" class="diagnostics"><summary>Monitoring warnings ({{ data.raid.errors.length }})</summary><p v-for="message in data.raid.errors" :key="message">{{ message }}</p></details>
+            <details v-if="data.raid.errors.length" class="diagnostics"><summary>{{ t('ui.monitoring_warning_count', { count: data.raid.errors.length }) }}</summary><p v-for="message in data.raid.errors" :key="message">{{ message }}</p></details>
           </div>
         </section>
 
-        <section class="storage-panel" aria-label="LVM volume groups">
+        <section class="storage-panel" :aria-label="t('ui.lvm_volume_groups')">
           <header class="panel-header">
             <span class="section-mark lvm-mark" aria-hidden="true">VG</span>
-            <div class="panel-heading"><h3>Volume groups</h3><span>LVM storage allocation</span></div>
+            <div class="panel-heading"><h3>{{ t('ui.volume_groups') }}</h3><span>{{ t('ui.lvm_storage_allocation') }}</span></div>
             <span class="count-badge">{{ data.lvm.volume_groups.length }}</span>
           </header>
           <div class="panel-body">
-            <div v-if="!data.lvm.volume_groups.length" class="empty-state"><strong>No volume groups detected</strong><p>Available LVM devices and logical volumes are listed below.</p></div>
+            <div v-if="!data.lvm.volume_groups.length" class="empty-state"><strong>{{ t('ui.no_volume_groups_detected') }}</strong><p>{{ t('ui.available_lvm_devices_and_logical_volumes_are_listed_below') }}</p></div>
             <article v-for="vg in data.lvm.volume_groups" :key="vg.vg_name" class="volume-group">
               <div class="item-heading">
                 <strong class="device-name" :title="vg.vg_name">{{ vg.vg_name }}</strong>
                 <span class="neutral-badge">{{ vg.lv_count || '?' }} {{ vg.lv_count === '1' ? 'volume' : 'volumes' }}</span>
               </div>
-              <div class="allocation-caption"><div><span class="metric-label">Allocated</span><strong>{{ bytes(allocatedBytes(vg)) }}<small> / {{ bytes(vg.vg_size) }}</small></strong></div><div class="allocation-free"><span class="metric-label">Unallocated</span><span>{{ bytes(vg.vg_free) }}</span></div></div>
-              <div v-if="allocationPercent(vg) != null" class="progress-track allocation-track" role="progressbar" :aria-label="`${vg.vg_name} capacity allocated to logical volumes`" :aria-valuenow="allocationPercent(vg) ?? undefined" aria-valuemin="0" aria-valuemax="100"><span class="progress-fill" :style="{ width: `${allocationPercent(vg)}%` }" /></div>
-              <p class="allocation-hint">Volume allocation · filesystem usage is shown in the disk list</p>
+              <div class="allocation-caption"><div><span class="metric-label">{{ t('ui.allocated') }}</span><strong>{{ bytes(allocatedBytes(vg)) }}<small> / {{ bytes(vg.vg_size) }}</small></strong></div><div class="allocation-free"><span class="metric-label">{{ t('ui.unallocated') }}</span><span>{{ bytes(vg.vg_free) }}</span></div></div>
+              <div v-if="allocationPercent(vg) != null" class="progress-track allocation-track" role="progressbar" :aria-label="t('ui.vg_name_capacity_allocated_to_logical_volumes', { vg_name: vg.vg_name })" :aria-valuenow="allocationPercent(vg) ?? undefined" aria-valuemin="0" aria-valuemax="100"><span class="progress-fill" :style="{ width: `${allocationPercent(vg)}%` }" /></div>
+              <p class="allocation-hint">{{ t('ui.volume_allocation_filesystem_usage_is_shown_in_the_disk') }}</p>
 
-              <div class="volumes-heading">Logical volumes</div>
-              <div v-if="!groupVolumes(vg.vg_name).length" class="small-empty">No logical volumes reported for this group.</div>
+              <div class="volumes-heading">{{ t('ui.logical_volumes') }}</div>
+              <div v-if="!groupVolumes(vg.vg_name).length" class="small-empty">{{ t('ui.no_logical_volumes_reported_for_this_group') }}</div>
               <div v-for="lv in groupVolumes(vg.vg_name)" :key="lv.lv_name" class="logical-volume">
                 <div class="logical-volume-main"><span class="volume-symbol" aria-hidden="true">LV</span><div class="volume-identity"><strong>{{ lv.lv_name }}</strong><span :title="lv.lv_path">{{ lv.lv_path || `${lv.vg_name}/${lv.lv_name}` }}</span></div><strong class="volume-size">{{ bytes(lv.lv_size) }}</strong></div>
-                <p v-if="lv.pool_lv || hasValue(lv.data_percent) || hasValue(lv.metadata_percent)" class="volume-allocation"><span v-if="lv.pool_lv">Pool {{ lv.pool_lv }}</span><span v-if="hasValue(lv.data_percent)">Data {{ lv.data_percent }}%</span><span v-if="hasValue(lv.metadata_percent)">Metadata {{ lv.metadata_percent }}%</span></p>
+                <p v-if="lv.pool_lv || hasValue(lv.data_percent) || hasValue(lv.metadata_percent)" class="volume-allocation"><span v-if="lv.pool_lv">{{ t('ui.pool') }} {{ lv.pool_lv }}</span><span v-if="hasValue(lv.data_percent)">{{ t('ui.data') }} {{ lv.data_percent }}%</span><span v-if="hasValue(lv.metadata_percent)">{{ t('ui.metadata') }} {{ lv.metadata_percent }}%</span></p>
               </div>
               <details class="technical-details">
-                <summary>Devices &amp; technical details</summary>
-                <dl class="detail-list"><div><dt>Group attributes</dt><dd>{{ vg.vg_attr || 'Not reported' }}</dd></div><div><dt>Physical volume count</dt><dd>{{ vg.pv_count || 'Not reported' }}</dd></div></dl>
-                <div v-for="pv in groupDevices(vg.vg_name)" :key="pv.pv_name" class="device-detail"><strong>{{ pv.pv_name }}</strong><span>{{ bytes(pv.pv_size) }} total · {{ bytes(pv.pv_free) }} unallocated</span><code>{{ pv.pv_attr }}</code></div>
-                <div v-for="lv in groupVolumes(vg.vg_name)" :key="lv.lv_name" class="device-detail"><strong>{{ lv.lv_name }}</strong><span v-if="lv.devices">Backing devices: {{ lv.devices }}</span><code>{{ lv.lv_attr }}</code></div>
+                <summary>{{ t('ui.devices_technical_details') }}</summary>
+                <dl class="detail-list"><div><dt>{{ t('ui.group_attributes') }}</dt><dd>{{ vg.vg_attr || t('ui.not_reported') }}</dd></div><div><dt>{{ t('ui.physical_volume_count') }}</dt><dd>{{ vg.pv_count || t('ui.not_reported') }}</dd></div></dl>
+                <div v-for="pv in groupDevices(vg.vg_name)" :key="pv.pv_name" class="device-detail"><strong>{{ pv.pv_name }}</strong><span>{{ t('ui.count_total', { count: bytes(pv.pv_size) }) }} {{ t('ui.count_unallocated', { count: bytes(pv.pv_free) }) }}</span><code>{{ pv.pv_attr }}</code></div>
+                <div v-for="lv in groupVolumes(vg.vg_name)" :key="lv.lv_name" class="device-detail"><strong>{{ lv.lv_name }}</strong><span v-if="lv.devices">{{ t('ui.backing_devices') }} {{ lv.devices }}</span><code>{{ lv.lv_attr }}</code></div>
               </details>
             </article>
-            <div v-for="pv in ungroupedDevices" :key="pv.pv_name" class="ungrouped-item"><strong>{{ pv.pv_name }}</strong><span>{{ pv.vg_name || 'No volume group' }} · {{ bytes(pv.pv_size) }} total · {{ bytes(pv.pv_free) }} unallocated</span><code>{{ pv.pv_attr }}</code></div>
-            <div v-for="lv in ungroupedVolumes" :key="`${lv.vg_name}/${lv.lv_name}`" class="ungrouped-item"><strong>{{ lv.vg_name }}/{{ lv.lv_name }}</strong><span>{{ lv.lv_path }} · {{ bytes(lv.lv_size) }}</span><span v-if="lv.pool_lv">Pool {{ lv.pool_lv }}</span><span v-if="hasValue(lv.data_percent)">Data {{ lv.data_percent }}%</span><span v-if="hasValue(lv.metadata_percent)">Metadata {{ lv.metadata_percent }}%</span><span v-if="lv.devices">Backing devices: {{ lv.devices }}</span><code>{{ lv.lv_attr }}</code></div>
-            <details v-if="data.lvm.errors.length" class="diagnostics"><summary>Monitoring warnings ({{ data.lvm.errors.length }})</summary><p v-for="message in data.lvm.errors" :key="message">{{ message }}</p></details>
+            <div v-for="pv in ungroupedDevices" :key="pv.pv_name" class="ungrouped-item"><strong>{{ pv.pv_name }}</strong><span>{{ pv.vg_name || t('ui.no_volume_group') }} · {{ t('ui.count_total', { count: bytes(pv.pv_size) }) }} {{ t('ui.count_unallocated', { count: bytes(pv.pv_free) }) }}</span><code>{{ pv.pv_attr }}</code></div>
+            <div v-for="lv in ungroupedVolumes" :key="`${lv.vg_name}/${lv.lv_name}`" class="ungrouped-item"><strong>{{ lv.vg_name }}/{{ lv.lv_name }}</strong><span>{{ lv.lv_path }} · {{ bytes(lv.lv_size) }}</span><span v-if="lv.pool_lv">{{ t('ui.pool') }} {{ lv.pool_lv }}</span><span v-if="hasValue(lv.data_percent)">{{ t('ui.data') }} {{ lv.data_percent }}%</span><span v-if="hasValue(lv.metadata_percent)">{{ t('ui.metadata') }} {{ lv.metadata_percent }}%</span><span v-if="lv.devices">{{ t('ui.backing_devices') }} {{ lv.devices }}</span><code>{{ lv.lv_attr }}</code></div>
+            <details v-if="data.lvm.errors.length" class="diagnostics"><summary>{{ t('ui.monitoring_warning_count', { count: data.lvm.errors.length }) }}</summary><p v-for="message in data.lvm.errors" :key="message">{{ message }}</p></details>
           </div>
         </section>
       </div>
 
-      <section class="cooling-panel" aria-label="Fan and PWM readings">
-        <div class="cooling-heading"><span class="section-mark fan-mark" aria-hidden="true">FAN</span><div><h3>Cooling</h3><p v-if="!data.fans.chips.length">No fan or PWM readings are exposed by this system.</p><p v-else>{{ channelCount }} sensor {{ channelCount === 1 ? 'channel' : 'channels' }} reported</p></div><span v-if="!data.fans.chips.length" class="neutral-badge cooling-empty">Not reported</span></div>
+      <section class="cooling-panel" :aria-label="t('ui.fan_and_pwm_readings')">
+        <div class="cooling-heading"><span class="section-mark fan-mark" aria-hidden="true">{{ t('ui.fan') }}</span><div><h3>{{ t('ui.cooling') }}</h3><p v-if="!data.fans.chips.length">{{ t('ui.no_fan_or_pwm_readings_are_exposed_by_this') }}</p><p v-else>{{ t('ui.reported_sensor_channels', { count: channelCount }) }}</p></div><span v-if="!data.fans.chips.length" class="neutral-badge cooling-empty">{{ t('ui.not_reported') }}</span></div>
         <div v-if="data.fans.chips.length" class="sensor-grid">
-          <article v-for="chip in data.fans.chips" :key="chip.id" class="sensor-chip"><div class="sensor-chip-heading"><strong>{{ chip.name }}</strong><small>{{ chip.id }}</small></div><div v-for="channel in chip.channels" :key="channel.name" class="sensor-row"><span>{{ channel.label }}<small v-if="channel.enable != null">Mode {{ channel.enable }}</small></span><strong :class="{ 'danger-text': channel.fault === 1 }">{{ channel.value ?? '—' }} <small>{{ channel.kind === 'fan' ? 'RPM' : '/ 255 PWM' }}</small><small v-if="channel.fault === 1" class="sensor-fault">Sensor fault</small></strong></div></article>
+          <article v-for="chip in data.fans.chips" :key="chip.id" class="sensor-chip"><div class="sensor-chip-heading"><strong>{{ chip.name }}</strong><small>{{ chip.id }}</small></div><div v-for="channel in chip.channels" :key="channel.name" class="sensor-row"><span>{{ channel.label }}<small v-if="channel.enable != null">{{ t('ui.mode') }} {{ channel.enable }}</small></span><strong :class="{ 'danger-text': channel.fault === 1 }">{{ channel.value ?? '—' }} <small>{{ channel.kind === 'fan' ? 'RPM' : t('ui.255_pwm') }}</small><small v-if="channel.fault === 1" class="sensor-fault">{{ t('ui.sensor_fault') }}</small></strong></div></article>
         </div>
-        <details v-if="data.fans.errors.length" class="diagnostics"><summary>Monitoring warnings ({{ data.fans.errors.length }})</summary><p v-for="message in data.fans.errors" :key="message">{{ message }}</p></details>
+        <details v-if="data.fans.errors.length" class="diagnostics"><summary>{{ t('ui.monitoring_warning_count', { count: data.fans.errors.length }) }}</summary><p v-for="message in data.fans.errors" :key="message">{{ message }}</p></details>
       </section>
     </template>
   </section>
@@ -123,6 +123,10 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import api from '@/api'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 interface RaidArray {
   device: string; level: string | null; state: string | null; size_bytes: number | null
@@ -158,7 +162,7 @@ async function refresh() {
     data.value = (await api.get<NasInventory>('/disks/nas', { signal: controller.signal })).data
     updatedAt.value = new Date()
   } catch (e: any) {
-    if (!controller.signal.aborted) error.value = e.response?.data?.detail || 'NAS monitoring could not be refreshed. Displayed readings may be stale.'
+    if (!controller.signal.aborted) error.value = e.response?.data?.detail || t('ui.nas_monitoring_could_not_be_refreshed_displayed_readings_may')
   } finally { busy.value = false }
 }
 function hasValue(value: string | undefined) { return value != null && value.trim() !== '' }
@@ -188,7 +192,7 @@ function groupVolumes(name: string) { return data.value?.lvm.logical_volumes.fil
 function groupDevices(name: string) { return data.value?.lvm.physical_volumes.filter(pv => pv.vg_name === name) ?? [] }
 function humanize(value: string | null) { return value ? value.replaceAll('_', ' ').replaceAll(',', ' · ') : 'Not reported' }
 function raidLevel(level: string | null) { return level ? level.toUpperCase().replace(/^RAID(\d)/, 'RAID $1') : 'Unknown level' }
-function slotLabel(slot: string | null) { return slot != null && /^\d+$/.test(slot) ? `Slot ${slot}` : 'Slot not assigned' }
+function slotLabel(slot: string | null) { return slot != null && /^\d+$/.test(slot) ? t('ui.slot_slot', { slot: slot }) : t('ui.slot_not_assigned') }
 function memberTone(state: string | null) {
   const flags = state?.split(',').map(flag => flag.trim()) ?? []
   if (flags.includes('faulty') || flags.includes('blocked')) return 'danger'
@@ -198,18 +202,18 @@ function syncActive(array: RaidArray) { return ['recover', 'resync', 'reshape', 
 function syncCaption(array: RaidArray) {
   if (syncActive(array)) return 'Sync in progress'
   if (array.sync_action === 'idle') return 'No sync in progress'
-  return array.sync_action === 'frozen' ? 'Synchronization paused' : 'Sync state not reported'
+  return array.sync_action === 'frozen' ? t('ui.synchronization_paused') : t('ui.sync_state_not_reported')
 }
 function arrayHealth(array: RaidArray) {
-  if ((array.degraded ?? 0) > 0) return { label: 'Degraded', tone: 'danger' }
-  if (array.members.some(member => memberTone(member.state) === 'danger')) return { label: 'Needs attention', tone: 'danger' }
-  if (array.state === 'broken') return { label: 'Broken', tone: 'danger' }
+  if ((array.degraded ?? 0) > 0) return { label: t('ui.degraded'), tone: 'danger' }
+  if (array.members.some(member => memberTone(member.state) === 'danger')) return { label: t('ui.needs_attention'), tone: 'danger' }
+  if (array.state === 'broken') return { label: t('ui.broken'), tone: 'danger' }
   if (['inactive', 'suspended', 'clear'].includes(array.state ?? '')) return { label: humanize(array.state), tone: 'warning' }
-  if (syncActive(array)) return { label: ['recover', 'resync', 'reshape'].includes(array.sync_action!) ? 'Rebuilding' : humanize(array.sync_action), tone: 'warning' }
-  if (array.sync_action === 'frozen') return { label: 'Sync paused', tone: 'warning' }
-  if (array.state === 'readonly') return { label: 'Read only', tone: 'warning' }
-  if (array.degraded === 0 && ['clean', 'active', 'active-idle', 'read-auto'].includes(array.state ?? '')) return { label: 'Healthy', tone: 'healthy' }
-  return { label: array.state ? humanize(array.state) : 'Status unknown', tone: 'muted' }
+  if (syncActive(array)) return { label: ['recover', 'resync', 'reshape'].includes(array.sync_action!) ? t('ui.rebuilding') : humanize(array.sync_action), tone: 'warning' }
+  if (array.sync_action === 'frozen') return { label: t('ui.sync_paused'), tone: 'warning' }
+  if (array.state === 'readonly') return { label: t('ui.read_only'), tone: 'warning' }
+  if (array.degraded === 0 && ['clean', 'active', 'active-idle', 'read-auto'].includes(array.state ?? '')) return { label: t('ui.healthy'), tone: 'healthy' }
+  return { label: array.state ? humanize(array.state) : t('ui.status_unknown'), tone: 'muted' }
 }
 onMounted(() => { refresh(); timer = setInterval(refresh, 30_000) })
 onUnmounted(() => { clearInterval(timer); controller?.abort() })

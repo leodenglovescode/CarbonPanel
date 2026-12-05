@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -80,13 +82,13 @@ fun DockerScreen(viewModel: PanelViewModel) {
     ) { containers ->
         val (running, stopped) = containers.partition { it.isRunning }
         if (running.isNotEmpty()) {
-            item { SectionLabel("RUNNING · ${running.size}") }
+            item { SectionLabel(stringResource(R.string.ui_fmt_running_count, running.size)) }
             items(running, key = { it.id }) {
                 ContainerRow(it, it.id in busy) { a -> confirm = Triple(it.id, it.name, a) }
             }
         }
         if (stopped.isNotEmpty()) {
-            item { SectionLabel("STOPPED · ${stopped.size}") }
+            item { SectionLabel(stringResource(R.string.ui_fmt_stopped_count, stopped.size)) }
             items(stopped, key = { it.id }) {
                 ContainerRow(it, it.id in busy) { a -> confirm = Triple(it.id, it.name, a) }
             }

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
+import { useLocaleStore } from './locale'
 
 export interface ConfirmOptions {
   title?: string
@@ -27,16 +28,17 @@ interface DialogState {
 }
 
 export const useDialogStore = defineStore('dialog', () => {
+  const { t } = useLocaleStore()
   const active = ref<DialogState | null>(null)
 
   function confirm(opts: ConfirmOptions): Promise<boolean> {
     return new Promise((resolve) => {
       active.value = {
         kind: 'confirm',
-        title: opts.title ?? 'Confirm',
+        title: opts.title ?? t('common.confirm'),
         message: opts.message,
-        confirmLabel: opts.confirmLabel ?? 'Confirm',
-        cancelLabel: opts.cancelLabel ?? 'Cancel',
+        confirmLabel: opts.confirmLabel ?? t('common.confirm'),
+        cancelLabel: opts.cancelLabel ?? t('common.cancel'),
         variant: opts.variant ?? 'primary',
         resolve,
       }
@@ -47,7 +49,7 @@ export const useDialogStore = defineStore('dialog', () => {
     return new Promise((resolve) => {
       active.value = {
         kind: 'alert',
-        title: opts.title ?? 'Notice',
+        title: opts.title ?? t('ui.notice'),
         message: opts.message,
         confirmLabel: opts.okLabel ?? 'OK',
         cancelLabel: '',

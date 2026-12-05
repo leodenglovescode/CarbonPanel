@@ -1,7 +1,7 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Processes</span>
+      <span class="card-title">{{ t('widgets.processes') }}</span>
       <div class="header-right">
         <span class="badge badge-gray">{{ displayCount }}/{{ processes.length }}</span>
         <button
@@ -17,14 +17,14 @@
       <input
         v-model="searchQuery"
         class="search-input"
-        placeholder="Filter by name…"
+        :placeholder="t('ui.filter_by_name')"
         spellcheck="false"
       />
       <button
         :class="['expand-btn', { active: expanded }]"
         @click="expanded = !expanded"
-        :title="expanded ? 'Show less' : 'Show all'"
-      >{{ expanded ? '▲ less' : '▼ all' }}</button>
+        :title="expanded ? t('ui.show_less_2') : t('ui.show_all')"
+      >{{ expanded ? t('ui.less') : t('ui.all') }}</button>
     </div>
 
     <div class="table-wrap">
@@ -32,15 +32,15 @@
         <thead>
           <tr>
             <th>PID</th>
-            <th>Name</th>
-            <th>User</th>
+            <th>{{ t('docker.name') }}</th>
+            <th>{{ t('cron.user') }}</th>
             <th class="num" @click="setSort('cpu')">
-              CPU% <span v-if="currentSort === 'cpu'" class="sort-arrow">▼</span>
+              {{ t('ui.cpu') }} <span v-if="currentSort === 'cpu'" class="sort-arrow">▼</span>
             </th>
             <th class="num" @click="setSort('memory')">
-              RAM (MB) <span v-if="currentSort === 'memory'" class="sort-arrow">▼</span>
+              {{ t('ui.ram_mb') }} <span v-if="currentSort === 'memory'" class="sort-arrow">▼</span>
             </th>
-            <th>Status</th>
+            <th>{{ t('docker.status') }}</th>
           </tr>
         </thead>
         <tbody>
@@ -55,12 +55,12 @@
               <span class="status-txt">{{ p.status }}</span>
             </td>
             <td class="kill-cell">
-              <button class="kill-btn" title="Terminate (SIGTERM)" @click="promptKill(p, false)">✕</button>
-              <button class="kill-btn kill-force" title="Force kill (SIGKILL)" @click="promptKill(p, true)">✕✕</button>
+              <button class="kill-btn" :title="t('ui.terminate_sigterm')" @click="promptKill(p, false)">✕</button>
+              <button class="kill-btn kill-force" :title="t('ui.force_kill_sigkill')" @click="promptKill(p, true)">✕✕</button>
             </td>
           </tr>
           <tr v-if="visibleProcesses.length === 0">
-            <td colspan="7" class="no-results">No matching processes</td>
+            <td colspan="7" class="no-results">{{ t('ui.no_matching_processes') }}</td>
           </tr>
         </tbody>
       </table>
@@ -75,6 +75,10 @@ import type { ProcessMetrics } from '@/types/metrics'
 import { useMetricsStore } from '@/stores/metrics'
 import { useDialogStore } from '@/stores/dialog'
 import { processesApi } from '@/api/index'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ processes: ProcessMetrics[] }>()
 const emit = defineEmits<{ sortChange: [sort: 'cpu' | 'memory'] }>()
@@ -104,11 +108,11 @@ function setSort(s: 'cpu' | 'memory') {
 
 async function promptKill(p: ProcessMetrics, force: boolean) {
   const confirmed = await dialog.confirm({
-    title: force ? 'Force kill process' : 'Terminate process',
+    title: force ? t('ui.force_kill_process') : t('ui.terminate_process'),
     message: force
-      ? `Force kill (SIGKILL) ${p.name} (PID ${p.pid})? Data loss possible.`
-      : `Terminate ${p.name} (PID ${p.pid})?`,
-    confirmLabel: force ? 'Force Kill' : 'Terminate',
+      ? t('ui.force_kill_sigkill_name_pid_pid_data_loss_possible', { name: p.name, pid: p.pid })
+      : t('ui.terminate_name_pid_pid', { name: p.name, pid: p.pid }),
+    confirmLabel: force ? t('processes.killForce') : t('ui.terminate'),
     variant: 'danger',
   })
   if (!confirmed) return
@@ -116,8 +120,8 @@ async function promptKill(p: ProcessMetrics, force: boolean) {
     await processesApi.kill(p.pid, force)
   } catch (e: any) {
     await dialog.alert({
-      title: 'Error',
-      message: e.response?.data?.detail || 'Failed to kill process',
+      title: t('common.error'),
+      message: e.response?.data?.detail || t('ui.failed_to_kill_process'),
       variant: 'danger',
     })
   }

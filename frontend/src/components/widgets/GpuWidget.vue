@@ -2,7 +2,7 @@
   <BaseCard>
     <template #header>
       <span class="card-title">GPU</span>
-      <span class="badge badge-gray">{{ gpu.devices.length }} device{{ gpu.devices.length !== 1 ? 's' : '' }}</span>
+      <span class="badge badge-gray">{{ t('ui.count_device', { count: gpu.devices.length }) }}</span>
     </template>
 
     <div v-for="dev in gpu.devices" :key="dev.index" class="gpu-device">
@@ -18,7 +18,7 @@
         <RingChart :value="dev.utilization_percent" :size="72" />
         <div class="dev-stats">
           <div class="stat-row">
-            <span class="stat-lbl">Util</span>
+            <span class="stat-lbl">{{ t('ui.util') }}</span>
             <div class="bar-track">
               <div class="bar-fill util" :style="{ width: dev.utilization_percent + '%' }" />
             </div>
@@ -32,7 +32,7 @@
             <span class="stat-val">{{ fmt(dev.memory_used_mb) }} / {{ fmt(dev.memory_total_mb) }}</span>
           </div>
           <div class="stat-row">
-            <span class="stat-lbl">Pwr</span>
+            <span class="stat-lbl">{{ t('ui.pwr') }}</span>
             <span class="stat-plain">{{ dev.power_draw_w.toFixed(0) }} W</span>
           </div>
         </div>
@@ -51,6 +51,10 @@ import BrandIcon from '@/components/ui/BrandIcon.vue'
 import RingChart from '@/components/charts/RingChart.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
 import type { GpuMetrics } from '@/types/metrics'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 defineProps<{ gpu: GpuMetrics; history: number[] }>()
 

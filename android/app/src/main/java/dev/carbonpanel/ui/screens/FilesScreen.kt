@@ -1,5 +1,8 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import dev.carbonpanel.ui.components.localizeUiText
+import androidx.compose.ui.res.stringResource
 import android.annotation.SuppressLint
 import android.webkit.WebResourceRequest
 import android.webkit.WebResourceResponse
@@ -30,6 +33,8 @@ import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
+import androidx.compose.material3.Text as MaterialText
+import dev.carbonpanel.ui.components.LocalizedText as Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -113,7 +118,18 @@ fun FilesScreen() {
             .onFailure { error = it.message ?: "This folder could not be opened." }
         busy = false
     }
-    LaunchedEffect(notice, selected) { if (selected == null) notice?.let { snackbar.showSnackbar(it, actionLabel = "Dismiss", duration = if (it.startsWith("Downloaded ")) SnackbarDuration.Short else SnackbarDuration.Indefinite); transfers.clearNotice() } }
+    val dismissLabel = localizeUiText("Dismiss")
+    val translatedNotice = notice?.let { localizeUiText(it) }
+    LaunchedEffect(notice, selected) {
+        if (selected == null && translatedNotice != null) {
+            snackbar.showSnackbar(
+                translatedNotice,
+                actionLabel = dismissLabel,
+                duration = if (notice.startsWith("Downloaded ")) SnackbarDuration.Short else SnackbarDuration.Indefinite,
+            )
+            transfers.clearNotice()
+        }
+    }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val file = pendingDownload
         pendingPath = null
@@ -130,17 +146,17 @@ fun FilesScreen() {
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp), verticalArrangement = Arrangement.spacedBy(if (compactHeight) 4.dp else 10.dp)) {
         if (!compactHeight) Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
-                Text(if (currentPath == "/") "Server files" else currentPath.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
+                MaterialText(if (currentPath == "/") localizeUiText("Server files") else currentPath.substringAfterLast('/'), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleLarge)
                 Text("Read only", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             IconToggleButton(checked = !grid, onCheckedChange = { grid = false; prefs.filesGrid = false }) {
-                Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "List view")
+                Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = localizeUiText("List view"))
             }
             IconToggleButton(checked = grid, onCheckedChange = { grid = true; prefs.filesGrid = true }) {
-                Icon(Icons.Default.GridView, contentDescription = "Grid view")
+                Icon(Icons.Default.GridView, contentDescription = localizeUiText("Grid view"))
             }
             Box {
-                IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Folder options") }
+                IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, contentDescription = localizeUiText("Folder options")) }
                 DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
                     DropdownMenuItem(text = { Text("Go to folder…") }, onClick = { options = false; pathInput = currentPath; pathDialog = true })
                     DropdownMenuItem(text = { Text(if (hidden) "Hide hidden files" else "Show hidden files") }, onClick = { hidden = !hidden; offset = 0; options = false })
@@ -150,7 +166,7 @@ fun FilesScreen() {
         }
         Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = .35f)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = { open(parent) }, enabled = currentPath != "/" && !busy) { Icon(Icons.Default.ArrowUpward, contentDescription = "Parent folder") }
+                IconButton(onClick = { open(parent) }, enabled = currentPath != "/" && !busy) { Icon(Icons.Default.ArrowUpward, contentDescription = localizeUiText("Parent folder")) }
                 Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = { open("/") }) { Text("Server") }
                     val parts = currentPath.split('/').filter { it.isNotBlank() }
@@ -160,15 +176,15 @@ fun FilesScreen() {
                     }
                 }
                 if (compactHeight) {
-                    IconToggleButton(checked = searchExpanded, onCheckedChange = { searchExpanded = it }) { Icon(Icons.Default.Search, contentDescription = "Search this folder") }
+                    IconToggleButton(checked = searchExpanded, onCheckedChange = { searchExpanded = it }) { Icon(Icons.Default.Search, contentDescription = localizeUiText("Search this folder")) }
             IconToggleButton(checked = !grid, onCheckedChange = { grid = false; prefs.filesGrid = false }) {
-                Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = "List view")
+                Icon(Icons.AutoMirrored.Filled.ViewList, contentDescription = localizeUiText("List view"))
             }
             IconToggleButton(checked = grid, onCheckedChange = { grid = true; prefs.filesGrid = true }) {
-                Icon(Icons.Default.GridView, contentDescription = "Grid view")
+                Icon(Icons.Default.GridView, contentDescription = localizeUiText("Grid view"))
             }
             Box {
-                IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, contentDescription = "Folder options") }
+                IconButton(onClick = { options = true }) { Icon(Icons.Default.MoreVert, contentDescription = localizeUiText("Folder options")) }
                 DropdownMenu(expanded = options, onDismissRequest = { options = false }) {
                     DropdownMenuItem(text = { Text("Go to folder…") }, onClick = { options = false; pathInput = currentPath; pathDialog = true })
                     DropdownMenuItem(text = { Text(if (hidden) "Hide hidden files" else "Show hidden files") }, onClick = { hidden = !hidden; offset = 0; options = false })
@@ -180,7 +196,7 @@ fun FilesScreen() {
         }
         if (!compactHeight || searchExpanded) OutlinedTextField(filter, { filter = it.take(200) }, placeholder = { Text("Search this folder") }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = { if (filter.isNotEmpty()) IconButton(onClick = { filter = "" }) { Icon(Icons.Default.Close, contentDescription = "Clear search") } },
+            trailingIcon = { if (filter.isNotEmpty()) IconButton(onClick = { filter = "" }) { Icon(Icons.Default.Close, contentDescription = localizeUiText("Clear search")) } },
             modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus(); if (compactHeight) searchExpanded = false }))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (busy) "Loading folder…" else if (error != null) "Folder unavailable" else "${listing?.total ?: 0} ${if (search.isBlank()) "items" else "matches"}${if (compactHeight && search.isNotBlank()) " · $search" else ""}", modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -208,8 +224,8 @@ fun FilesScreen() {
                     items(data.entries, key = { it.path }) { file ->
                         Row(Modifier.fillMaxWidth().clickable { if (file.directory) open(file.path) else selected = file }.padding(vertical = if (compactHeight) 6.dp else 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             Icon(fileIcon(file), contentDescription = null, tint = if (file.directory) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(30.dp))
-                            Column(Modifier.weight(1f)) { Text(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium); Text(if (file.directory) "Folder" else "${fileSize(file.size)} · ${fileKind(file)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            if (file.directory) Icon(Icons.Default.ChevronRight, contentDescription = null) else IconButton(onClick = { download(file) }, enabled = transfer == null && pendingDownload == null) { Icon(Icons.Default.Download, contentDescription = "Download ${file.name}") }
+                            Column(Modifier.weight(1f)) { MaterialText(file.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium); Text(if (file.directory) "Folder" else "${fileSize(file.size)} · ${fileKind(file)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            if (file.directory) Icon(Icons.Default.ChevronRight, contentDescription = null) else IconButton(onClick = { download(file) }, enabled = transfer == null && pendingDownload == null) { Icon(Icons.Default.Download, contentDescription = stringResource(R.string.ui_fmt_download_name, file.name)) }
                         }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f))
                     }
@@ -241,7 +257,7 @@ private fun FileTransfer(file: FileEntry?, transferred: Long, total: Long, onCan
         Column(Modifier.padding(horizontal = 12.dp, vertical = if (compact) 0.dp else 12.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 2.dp else 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Downloading ${file.name}", maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
+                    Text(stringResource(R.string.ui_fmt_downloading_name, file.name), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelMedium)
                     Text("${fileSize(transferred)}${if (total >= 0) " / ${fileSize(total)}" else ""}", style = MaterialTheme.typography.bodySmall)
                 }
                 TextButton(onClick = onCancel) { Text("Cancel") }
@@ -285,7 +301,7 @@ private fun FileTile(file: FileEntry, imageLoader: ImageLoader, onOpen: () -> Un
                         if (loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp)
                     }
                 }
-                Spacer(Modifier.height(8.dp)); Text(file.name, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
+                Spacer(Modifier.height(8.dp)); MaterialText(file.name, maxLines = 2, minLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
                 Text(if (file.directory) "Folder" else fileSize(file.size), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             if (!file.directory) { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = .4f)); TextButton(onClick = onDownload, enabled = downloadEnabled, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp)); Spacer(Modifier.width(6.dp)); Text("Download") } }
@@ -334,7 +350,7 @@ private fun FilePreview(file: FileEntry, repo: PanelRepository, onClose: () -> U
             Column {
                 Row(Modifier.fillMaxWidth().padding(10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     TextButton(onClick = onClose) { Text("Close") }
-                    Text(file.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(top = 12.dp))
+                    MaterialText(file.name, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f).padding(top = 12.dp))
                     TextButton(onClick = onDownload, enabled = !downloading) { Text(if (downloading) "Saving…" else "Download") }
                 }
                 FileTransfer(transfer, transferred, transferSize, onCancel)

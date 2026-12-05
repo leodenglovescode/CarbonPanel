@@ -1,0 +1,1 @@
+CarbonPanel now follows your system language by default. Choose a different language under App settings → Language. Added Arabic, Bengali, French, German, Hindi, Indonesian, Portuguese, Russian, Spanish, and Urdu. Expanded Simplified Chinese translations across the app.

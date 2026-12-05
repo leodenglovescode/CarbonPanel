@@ -84,7 +84,7 @@ class AppLock(private val activity: FragmentActivity) {
     fun setEnabled(value: Boolean) {
         if (busy || value == enabled) return
         if (value && !canEnable) {
-            error = localizeUiText("Set up fingerprint or face unlock in Android settings first.")
+            error = activity.localizeUiText("Set up fingerprint or face unlock in Android settings first.")
             return
         }
         authenticate(if (value) AppLockSession.Action.Enable else AppLockSession.Action.Disable)
@@ -115,15 +115,15 @@ class AppLock(private val activity: FragmentActivity) {
             AppLockSession.Action.Disable -> "Disable biometric app lock"
         }
         prompt.authenticate(BiometricPrompt.PromptInfo.Builder()
-            .setTitle(localizeUiText(title))
+            .setTitle(activity.localizeUiText(title))
             .setAllowedAuthenticators(BIOMETRIC_STRONG)
-            .setNegativeButtonText(localizeUiText("Use device PIN"))
+            .setNegativeButtonText(activity.localizeUiText("Use device PIN"))
             .build())
     }
 
     @Suppress("DEPRECATION")
     private fun showCredential() {
-        val intent = keyguard.createConfirmDeviceCredentialIntent(localizeUiText("Unlock CarbonPanel"), null)
+        val intent = keyguard.createConfirmDeviceCredentialIntent(activity.localizeUiText("Unlock CarbonPanel"), null)
         if (intent == null) {
             busy = false
             cancel("Device authentication is unavailable")
@@ -151,7 +151,7 @@ class AppLock(private val activity: FragmentActivity) {
 
     private fun cancel(message: String) {
         session = session.cancelled()
-        error = localizeUiText(message)
+        error = activity.localizeUiText(message)
     }
 
     private fun discardCancelledPrompt(): Boolean {

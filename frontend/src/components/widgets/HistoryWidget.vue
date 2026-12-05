@@ -7,7 +7,7 @@
       </div>
     </template>
 
-    <div v-if="!points.length" class="no-data">Collecting data…</div>
+    <div v-if="!points.length" class="no-data">{{ t('ui.collecting_data') }}</div>
 
     <div v-else class="chart-area">
       <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" preserveAspectRatio="none">

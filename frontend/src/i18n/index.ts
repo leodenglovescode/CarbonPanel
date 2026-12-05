@@ -1,26 +1,53 @@
-import en from './en'
-import zh from './zh'
+import en from './en.json'
+export const languageNames = {
+  en: 'English',
+  zh: '简体中文',
+  hi: 'हिन्दी',
+  es: 'Español',
+  ar: 'العربية',
+  fr: 'Français',
+  bn: 'বাংলা',
+  pt: 'Português',
+  id: 'Bahasa Indonesia',
+  ur: 'اردو',
+  ru: 'Русский',
+  de: 'Deutsch',
+} as const
 
-export type Locale = 'en' | 'zh'
+export type Locale = keyof typeof languageNames
+export type LanguagePreference = Locale | 'system'
+export type TranslationKey = keyof typeof en
 
-export const messages = { en, zh } as const
+export type Catalog = Record<TranslationKey, string>
+export const english: Catalog = en
 
-export type Messages = typeof en
+const catalogs = {
+  en: () => Promise.resolve({ default: english }),
+  zh: () => import('./zh.json'),
+  hi: () => import('./hi.json'),
+  es: () => import('./es.json'),
+  ar: () => import('./ar.json'),
+  fr: () => import('./fr.json'),
+  bn: () => import('./bn.json'),
+  pt: () => import('./pt.json'),
+  id: () => import('./id.json'),
+  ur: () => import('./ur.json'),
+  ru: () => import('./ru.json'),
+  de: () => import('./de.json'),
+} satisfies Record<Locale, () => Promise<{ default: Catalog }>>
 
-type PathsOf<T, Prefix extends string = ''> = {
-  [K in keyof T]: T[K] extends Record<string, unknown>
-    ? PathsOf<T[K], `${Prefix}${K & string}.`>
-    : `${Prefix}${K & string}`
-}[keyof T]
+export async function loadCatalog(locale: Locale): Promise<Catalog> {
+  return (await catalogs[locale]()).default
+}
 
-export type TranslationKey = PathsOf<Messages>
+export function isLocale(value: string | null): value is Locale {
+  return value !== null && Object.prototype.hasOwnProperty.call(languageNames, value)
+}
 
-export function resolveKey(msgs: Messages, key: string): string {
-  const parts = key.split('.')
-  let cur: unknown = msgs
-  for (const p of parts) {
-    if (cur == null || typeof cur !== 'object') return key
-    cur = (cur as Record<string, unknown>)[p]
+export function systemLocale(languages: readonly string[]): Locale {
+  for (const tag of languages) {
+    const language = tag.toLowerCase().split('-')[0]
+    if (isLocale(language)) return language
   }
-  return typeof cur === 'string' ? cur : key
+  return 'en'
 }

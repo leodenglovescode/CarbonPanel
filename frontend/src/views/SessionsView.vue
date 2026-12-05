@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('sessions.title') }}</h1>
-        <p class="page-subtitle">{{ sessions.length }} active</p>
+        <p class="page-subtitle">{{ t('ui.count_active', { count: sessions.length }) }}</p>
       </div>
       <button class="refresh-btn" :disabled="loading" @click="load">
         {{ loading ? t('common.refreshing') : t('common.refresh') }}
@@ -19,7 +19,7 @@
         <div class="session-top">
           <span class="session-user">{{ s.user }}</span>
           <span class="session-tty">{{ s.tty }}</span>
-          <span v-if="s.from_host !== '-' && s.from_host" class="session-from">from {{ s.from_host }}</span>
+          <span v-if="s.from_host !== '-' && s.from_host" class="session-from">{{ t('ui.from') }} {{ s.from_host }}</span>
         </div>
         <div class="session-meta">
           <span class="meta-item"><span class="meta-lbl">{{ t('sessions.loginTime') }}</span> {{ s.login_time }}</span>
@@ -50,7 +50,7 @@ async function load() {
     const { data } = await api.get<SessionInfo[]>('/sessions')
     sessions.value = data
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load sessions'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_sessions')
   } finally {
     loading.value = false
   }

@@ -1,18 +1,18 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">System</span>
-      <span class="badge badge-green">Online</span>
+      <span class="card-title">{{ t('ui.system') }}</span>
+      <span class="badge badge-green">{{ t('ui.online') }}</span>
     </template>
 
     <div class="sys-layout">
       <div class="uptime-block">
-        <div class="uptime-label">Uptime</div>
+        <div class="uptime-label">{{ t('ui.uptime') }}</div>
         <div class="uptime-val">{{ formatUptime(system.uptime_seconds) }}</div>
       </div>
 
       <div class="load-block">
-        <div class="load-label">Load average</div>
+        <div class="load-label">{{ t('ui.load_average') }}</div>
         <div class="load-grid">
           <div v-for="(val, i) in system_load" :key="i" class="load-item">
             <span class="load-num" :class="loadColor(val)">{{ val.toFixed(2) }}</span>
@@ -22,7 +22,7 @@
       </div>
 
       <div class="host-block">
-        <div class="host-label">Hostname</div>
+        <div class="host-label">{{ t('ui.hostname') }}</div>
         <div class="host-val">{{ system.hostname }}</div>
       </div>
     </div>
@@ -33,6 +33,10 @@
 import BaseCard from '@/components/ui/BaseCard.vue'
 import type { SystemMetrics, CpuMetrics } from '@/types/metrics'
 import { computed } from 'vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ system: SystemMetrics; cpu: CpuMetrics }>()
 

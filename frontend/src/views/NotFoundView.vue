@@ -1,11 +1,17 @@
 <template>
   <main class="not-found">
     <p class="code">404</p>
-    <h1>Page not found</h1>
-    <p>The address may be incorrect or the page may have moved.</p>
-    <RouterLink class="home-link" to="/">Return to dashboard</RouterLink>
+    <h1>{{ t('ui.page_not_found') }}</h1>
+    <p>{{ t('ui.the_address_may_be_incorrect_or_the_page_may') }}</p>
+    <RouterLink class="home-link" to="/">{{ t('ui.return_to_dashboard') }}</RouterLink>
   </main>
 </template>
+
+<script setup lang="ts">
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+</script>
 
 <style scoped>
 .not-found {

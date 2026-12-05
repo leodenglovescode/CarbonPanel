@@ -1,9 +1,9 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Network</span>
-      <span class="badge badge-gray">{{ network.length }} interface{{ network.length !== 1 ? 's' : '' }}</span>
-      <span v-if="network.length > 2" class="badge badge-gray">Showing top 2</span>
+      <span class="card-title">{{ t('widgets.network') }}</span>
+      <span class="badge badge-gray">{{ t('ui.count_interface', { count: network.length }) }}</span>
+      <span v-if="network.length > 2" class="badge badge-gray">{{ t('ui.showing_top_2') }}</span>
     </template>
 
     <div class="net-list">
@@ -29,8 +29,8 @@
         </div>
 
         <div class="totals">
-          <span class="total rx-total">{{ fmtTotal(iface.rx_total_mb) }} rx</span>
-          <span class="total tx-total">{{ fmtTotal(iface.tx_total_mb) }} tx</span>
+          <span class="total rx-total">{{ t('ui.count_rx', { count: fmtTotal(iface.rx_total_mb) }) }}</span>
+          <span class="total tx-total">{{ t('ui.count_tx', { count: fmtTotal(iface.tx_total_mb) }) }}</span>
         </div>
       </div>
     </div>
@@ -43,6 +43,10 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
 import type { NetworkMetrics } from '@/types/metrics'
 import { useDisplayPrefsStore } from '@/stores/displayPrefs'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{
   network: NetworkMetrics[]

@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -54,7 +56,7 @@ fun DisksScreen(viewModel: PanelViewModel) {
     unmountTarget?.let { mp ->
         ConfirmDialog(
             title = "Unmount",
-            body = "Unmount $mp? Anything reading or writing there will fail.",
+            body = stringResource(R.string.ui_fmt_unmount_confirmation, mp),
             confirmLabel = "Unmount",
             onConfirm = { viewModel.unmount(mp) },
             onDismiss = { unmountTarget = null },
@@ -100,7 +102,7 @@ fun DisksScreen(viewModel: PanelViewModel) {
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    SectionLabel("PSEUDO & SNAP MOUNTS · ${pseudo.size}")
+                    SectionLabel(stringResource(R.string.ui_fmt_pseudo_mount_count, pseudo.size))
                     TextButton(onClick = { showPseudo = !showPseudo }) {
                         Text(if (showPseudo) "Hide" else "Show")
                     }
@@ -160,13 +162,13 @@ private fun DiskCard(disk: DiskInfo, busy: Boolean, onUnmount: () -> Unit) {
             "${formatGb(disk.used_gb)} used · ${formatGb(disk.free_gb)} free · " +
                 "${formatGb(disk.total_gb)} total",
         )
-        MonoText("Read ${formatRate(disk.read_mb_s)} · write ${formatRate(disk.write_mb_s)}")
+        MonoText(stringResource(R.string.ui_fmt_disk_activity, formatRate(disk.read_mb_s), formatRate(disk.write_mb_s)))
 
         // Bind mounts into snap dirs are noise for the same reason the snap
         // mounts themselves are.
         val extras = disk.extra_mounts.filterNot { isPseudoMount(it) }
         if (extras.isNotEmpty()) {
-            MonoText("Also at ${extras.joinToString(", ")}", maxLines = 2)
+            MonoText(stringResource(R.string.ui_fmt_other_mounts, extras.joinToString(", ")), maxLines = 2)
         }
 
         disk.smart?.let { smart ->

@@ -11,7 +11,7 @@ import androidx.compose.material3.TextButton
 import dev.carbonpanel.net.ApiClient
 import dev.carbonpanel.widget.WidgetBridge
 import dev.carbonpanel.pairing.PairState
-import androidx.fragment.app.FragmentActivity
+import androidx.appcompat.app.AppCompatActivity
 import dev.carbonpanel.security.AppLock
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
@@ -42,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Text as MaterialText
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -73,7 +74,7 @@ import dev.carbonpanel.ui.screens.*
 import dev.carbonpanel.ui.theme.CarbonTheme
 import dev.carbonpanel.widget.StatusWidgetWorker
 
-class MainActivity : FragmentActivity() {
+class MainActivity : AppCompatActivity() {
     private lateinit var appLock: AppLock
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -261,8 +262,9 @@ private fun MainScaffold(
     val snackbarHost = remember { SnackbarHostState() }
     val message by viewModel.message.collectAsStateWithLifecycle()
 
-    LaunchedEffect(message) {
-        message?.let {
+    val localizedMessage = message?.let { localizeUiText(it) }
+    LaunchedEffect(localizedMessage) {
+        localizedMessage?.let {
             snackbarHost.showSnackbar(it)
             viewModel.clearMessage()
         }
@@ -290,7 +292,7 @@ private fun MainScaffold(
         snackbarHost = { SnackbarHost(snackbarHost) },
         topBar = {
             CenterAlignedTopAppBar(
-                title = { Text(title, style = MaterialTheme.typography.titleMedium) },
+                title = { MaterialText(title, style = MaterialTheme.typography.titleMedium) },
                 navigationIcon = {
                     if (canGoBack) {
                         IconButton(onClick = {

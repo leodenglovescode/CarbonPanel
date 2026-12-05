@@ -1,5 +1,7 @@
 package dev.carbonpanel.ui.screens
 
+import dev.carbonpanel.R
+import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text as MaterialText
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -94,7 +97,7 @@ private fun SiteRow(
         }
 
         site.description?.takeIf { it.isNotBlank() }?.let { MonoText(it, maxLines = 2) }
-        site.status?.uptime?.takeIf { it.isNotBlank() }?.let { MonoText("Since $it") }
+        site.status?.uptime?.takeIf { it.isNotBlank() }?.let { MonoText(stringResource(R.string.ui_fmt_since, it)) }
 
         Row(
             horizontalArrangement = Arrangement.spacedBy(2.dp),
@@ -130,7 +133,7 @@ fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String) {
     ) {
         item {
             PanelCard {
-                Text(site?.name ?: "Site", style = MaterialTheme.typography.titleMedium)
+                MaterialText(site?.name ?: localizeUiText("Site"), style = MaterialTheme.typography.titleMedium)
                 site?.let {
                     DetailRow("Type", it.type)
                     DetailRow("Service", it.service_name)
@@ -172,7 +175,7 @@ fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String) {
                             ),
                             height = 90,
                         )
-                        MonoText("peak $peak req/min")
+                        MonoText(stringResource(R.string.ui_fmt_peak_traffic, peak))
                     }
                     StackedBar(
                         listOf(

@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('cron.title') }}</h1>
-        <p class="page-subtitle">{{ entries.length }} job{{ entries.length !== 1 ? 's' : '' }}</p>
+        <p class="page-subtitle">{{ t('ui.count_job', { count: entries.length }) }}</p>
       </div>
       <button class="refresh-btn" :disabled="loading" @click="loadAll">
         {{ loading ? t('common.refreshing') : t('common.refresh') }}
@@ -166,7 +166,7 @@ async function load() {
     const { data } = await api.get<CronEntry[]>('/cron')
     entries.value = data
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load cron jobs'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_cron_jobs')
   } finally {
     loading.value = false
   }
@@ -211,7 +211,7 @@ async function confirmDeleteJob(job: CronJob) {
     await cronApi.delete(job.id)
     await loadManaged()
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to delete cron job'
+    error.value = e.response?.data?.detail || t('ui.failed_to_delete_cron_job')
   }
 }
 
@@ -219,24 +219,24 @@ async function confirmDeleteJob(job: CronJob) {
 
 type Freq = 'minutes' | 'hourly' | 'daily' | 'weekly' | 'monthly' | 'custom'
 
-const FREQ_OPTIONS: { value: Freq; label: string }[] = [
-  { value: 'minutes', label: 'Every N min' },
-  { value: 'hourly', label: 'Hourly' },
-  { value: 'daily', label: 'Daily' },
-  { value: 'weekly', label: 'Weekly' },
-  { value: 'monthly', label: 'Monthly' },
-  { value: 'custom', label: 'Custom' },
-]
+const FREQ_OPTIONS = computed<{ value: Freq; label: string }[]>(() => [
+  { value: 'minutes', label: t('ui.every_n_min') },
+  { value: 'hourly', label: t('ui.hourly') },
+  { value: 'daily', label: t('ui.daily') },
+  { value: 'weekly', label: t('ui.weekly') },
+  { value: 'monthly', label: t('ui.monthly') },
+  { value: 'custom', label: t('ui.custom') },
+])
 
-const WEEKDAYS = [
-  { value: 0, label: 'Sunday' },
-  { value: 1, label: 'Monday' },
-  { value: 2, label: 'Tuesday' },
-  { value: 3, label: 'Wednesday' },
-  { value: 4, label: 'Thursday' },
-  { value: 5, label: 'Friday' },
-  { value: 6, label: 'Saturday' },
-]
+const WEEKDAYS = computed(() => [
+  { value: 0, label: t('ui.sunday') },
+  { value: 1, label: t('ui.monday') },
+  { value: 2, label: t('ui.tuesday') },
+  { value: 3, label: t('ui.wednesday') },
+  { value: 4, label: t('ui.thursday') },
+  { value: 5, label: t('ui.friday') },
+  { value: 6, label: t('ui.saturday') },
+])
 
 const formOpen = ref(false)
 const editingId = ref<string | null>(null)
@@ -299,15 +299,15 @@ function describeCronSchedule(schedule: string): string {
   const hhmm = (h: string, m: string) => `${h.padStart(2, '0')}:${m.padStart(2, '0')}`
 
   if (dom === '*' && month === '*' && dow === '*') {
-    if (min.startsWith('*/') && hour === '*') return `Every ${min.slice(2)} minutes`
-    if (/^\d+$/.test(min) && hour === '*') return `Every hour at :${min.padStart(2, '0')}`
-    if (/^\d+$/.test(min) && /^\d+$/.test(hour)) return `Daily at ${hhmm(hour, min)}`
+    if (min.startsWith('*/') && hour === '*') return t('ui.cron_every_minutes', { minutes: min.slice(2) })
+    if (/^\d+$/.test(min) && hour === '*') return t('ui.cron_every_hour', { minute: min.padStart(2, '0') })
+    if (/^\d+$/.test(min) && /^\d+$/.test(hour)) return t('ui.cron_daily', { time: hhmm(hour, min) })
   }
   if (dom === '*' && month === '*' && /^\d$/.test(dow) && /^\d+$/.test(min) && /^\d+$/.test(hour)) {
-    return `Every ${WEEKDAYS[Number(dow) % 7].label} at ${hhmm(hour, min)}`
+    return t('ui.cron_weekly', { day: WEEKDAYS.value[Number(dow) % 7].label, time: hhmm(hour, min) })
   }
   if (/^\d+$/.test(dom) && month === '*' && dow === '*' && /^\d+$/.test(min) && /^\d+$/.test(hour)) {
-    return `Monthly on day ${dom} at ${hhmm(hour, min)}`
+    return t('ui.cron_monthly', { day: dom, time: hhmm(hour, min) })
   }
   return schedule
 }
@@ -386,7 +386,7 @@ async function submitForm() {
     formOpen.value = false
     await loadManaged()
   } catch (e: any) {
-    formError.value = e.response?.data?.detail || 'Failed to save cron job'
+    formError.value = e.response?.data?.detail || t('ui.failed_to_save_cron_job')
   } finally {
     formSaving.value = false
   }

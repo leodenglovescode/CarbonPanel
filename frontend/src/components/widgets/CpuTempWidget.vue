@@ -5,7 +5,7 @@
       <span v-if="visibleTemps.length" :class="['badge', maxTempBadge]">{{ maxTemp.toFixed(0) }}°C</span>
     </template>
 
-    <div v-if="!temps.length" class="no-data">No thermal sensors detected.</div>
+    <div v-if="!temps.length" class="no-data">{{ t('ui.no_thermal_sensors_detected') }}</div>
 
     <div v-else class="temp-list">
       <div v-for="(temp, i) in visibleTemps" :key="i" class="temp-row">
@@ -22,7 +22,7 @@
       </div>
 
       <button v-if="extraCount > 0 || expanded" class="show-more" @click="expanded = !expanded">
-        {{ expanded ? '▲ Show less' : `▼ +${extraCount} more` }}
+        {{ expanded ? t('ui.show_less') : t('ui.extracount_more', { extraCount: extraCount }) }}
       </button>
     </div>
   </BaseCard>

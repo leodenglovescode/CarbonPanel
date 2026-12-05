@@ -1,28 +1,28 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Quick Links</span>
-      <button class="add-btn" @click="openAdd" title="Add bookmark">+</button>
+      <span class="card-title">{{ t('ui.quick_links') }}</span>
+      <button class="add-btn" @click="openAdd" :title="t('ui.add_bookmark')">+</button>
     </template>
 
     <!-- Add / Edit form -->
     <div v-if="formOpen" class="bm-form" @click.stop>
       <div class="form-fields">
-        <input v-model="formTitle" placeholder="Title" class="bm-input" @keydown.enter="submitForm" @keydown.escape="closeForm" />
+        <input v-model="formTitle" :placeholder="t('ui.title')" class="bm-input" @keydown.enter="submitForm" @keydown.escape="closeForm" />
         <input v-model="formUrl" placeholder="https://…" class="bm-input" @keydown.enter="submitForm" @keydown.escape="closeForm" />
-        <input v-model="formIconUrl" placeholder="Icon URL (optional)" class="bm-input" @keydown.escape="closeForm" />
+        <input v-model="formIconUrl" :placeholder="t('ui.icon_url_optional')" class="bm-input" @keydown.escape="closeForm" />
       </div>
       <div v-if="formError" class="form-error">{{ formError }}</div>
       <div class="form-row">
-        <button class="fm-cancel" @click="closeForm">Cancel</button>
+        <button class="fm-cancel" @click="closeForm">{{ t('common.cancel') }}</button>
         <button class="fm-save" @click="submitForm" :disabled="!formUrl.trim()">
-          {{ editId ? 'Save' : 'Add' }}
+          {{ editId ? t('common.save') : t('common.add') }}
         </button>
       </div>
     </div>
 
     <div v-else-if="!bookmarks.length" class="empty-state">
-      No links yet — click <strong>+</strong> to add one.
+      {{ t('ui.no_links_yet_click') }} <strong>+</strong> {{ t('ui.to_add_one') }}
     </div>
 
     <div v-else class="bm-grid">
@@ -43,8 +43,8 @@
           <span class="bm-label">{{ bm.title }}</span>
         </a>
         <div class="bm-actions">
-          <button class="bm-edit" @click.stop="openEdit(bm)" title="Edit">✎</button>
-          <button class="bm-del" @click.stop="deleteBookmark(bm.id)" title="Remove">×</button>
+          <button class="bm-edit" @click.stop="openEdit(bm)" :title="t('common.edit')">✎</button>
+          <button class="bm-del" @click.stop="deleteBookmark(bm.id)" :title="t('ui.remove')">×</button>
         </div>
       </div>
     </div>
@@ -55,6 +55,10 @@
 import { ref, reactive, onMounted } from 'vue'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import { bookmarksApi, type BookmarkInfo } from '@/api'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const bookmarks = ref<BookmarkInfo[]>([])
 const iconErrors = reactive(new Set<string>())
@@ -141,12 +145,12 @@ async function submitForm() {
   const url = formUrl.value.trim()
   if (!url) return
   if (!isHttpUrl(url)) {
-    formError.value = 'URL must start with http:// or https://'
+    formError.value = t('ui.url_must_start_with_http_or_https')
     return
   }
   const iconUrlTrimmed = formIconUrl.value.trim()
   if (iconUrlTrimmed && !isHttpUrl(iconUrlTrimmed)) {
-    formError.value = 'Icon URL must start with http:// or https://'
+    formError.value = t('ui.icon_url_must_start_with_http_or_https')
     return
   }
   formError.value = ''

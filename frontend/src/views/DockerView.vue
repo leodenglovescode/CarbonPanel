@@ -3,7 +3,7 @@
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('docker.title') }}</h1>
-        <p class="page-subtitle">{{ containers.length }} container{{ containers.length !== 1 ? 's' : '' }}</p>
+        <p class="page-subtitle">{{ t('ui.count_container', { count: containers.length }) }}</p>
       </div>
       <button class="refresh-btn" :disabled="loading" @click="load(true)">
         {{ loading ? t('common.refreshing') : t('common.refresh') }}
@@ -22,13 +22,13 @@
             <div class="container-image">{{ c.image }}</div>
           </div>
           <div class="card-badges">
-            <span :class="['state-badge', stateBadge(c.state)]">{{ c.state }}</span>
+            <span :class="['state-badge', stateBadge(c.state)]">{{ stateLabel(c.state) }}</span>
             <span class="id-badge">{{ c.id.slice(0, 12) }}</span>
           </div>
         </div>
 
         <div v-if="c.state === 'running' && !c.stats_available" class="stats-pending">
-          Collecting live resource stats…
+          {{ t('ui.collecting_live_resource_stats') }}
         </div>
         <div v-else-if="c.state === 'running'" class="stats-row">
           <div class="stat-item">
@@ -115,7 +115,7 @@ async function load(showSpinner = true) {
       nextRefresh = 1_500
     }
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load containers'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_containers')
   } finally {
     if (showSpinner) loading.value = false
     if (metrics.dockerAvailable) scheduleRefresh(nextRefresh)
@@ -140,10 +140,17 @@ async function action(c: ContainerInfo, act: 'start' | 'stop' | 'restart') {
   }
 }
 
+function stateLabel(state: string) {
+  if (state === 'running') return t('docker.running')
+  if (state === 'exited') return t('docker.exited')
+  if (state === 'paused') return t('docker.paused')
+  return state
+}
+
 const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; message: (name: string) => string; confirmLabel: string; variant: 'primary' | 'danger' }> = {
-  start: { title: 'Start container', message: (name) => `Start "${name}"?`, confirmLabel: 'Start', variant: 'primary' },
-  stop: { title: 'Stop container', message: (name) => `Stop "${name}"? This will interrupt anything currently running inside it.`, confirmLabel: 'Stop', variant: 'danger' },
-  restart: { title: 'Restart container', message: (name) => `Restart "${name}"? This will briefly interrupt it.`, confirmLabel: 'Restart', variant: 'primary' },
+  start: { title: t('ui.start_container'), message: (name) => `Start "${name}"?`, confirmLabel: t('docker.start'), variant: 'primary' },
+  stop: { title: t('docker.confirmStop'), message: (name) => `Stop "${name}"? This will interrupt anything currently running inside it.`, confirmLabel: t('docker.stop'), variant: 'danger' },
+  restart: { title: t('ui.restart_container'), message: (name) => `Restart "${name}"? This will briefly interrupt it.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
 async function confirmAction(c: ContainerInfo, act: 'start' | 'stop' | 'restart') {

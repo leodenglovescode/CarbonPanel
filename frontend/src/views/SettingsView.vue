@@ -3,68 +3,68 @@
     <main ref="mainEl" class="settings-main">
       <div class="settings-container">
         <div class="page-title">
-          <router-link to="/" class="back-link">← dashboard</router-link>
-          <h1>Settings</h1>
+          <router-link to="/" class="back-link">{{ t('ui.dashboard') }}</router-link>
+          <h1>{{ t('nav.settings') }}</h1>
         </div>
 
         <label class="settings-search">
-          <span class="sr-only">Search settings</span>
-          <input v-model="settingsSearch" type="search" placeholder="Search settings — layout, password, updates…" aria-label="Search settings" />
-          <button v-if="settingsSearch" type="button" aria-label="Clear settings search" @click="settingsSearch = ''">Clear</button>
+          <span class="sr-only">{{ t('ui.search_settings') }}</span>
+          <input v-model="settingsSearch" type="search" :placeholder="t('ui.search_settings_layout_password_updates')" :aria-label="t('ui.search_settings')" />
+          <button v-if="settingsSearch" type="button" :aria-label="t('ui.clear_settings_search')" @click="settingsSearch = ''">{{ t('logs.clear') }}</button>
         </label>
         <div class="settings-workspace">
-          <nav class="settings-nav" aria-label="Settings categories">
+          <nav class="settings-nav" :aria-label="t('ui.settings_categories')">
             <button v-for="group in settingsGroups" :key="group.id" class="category-button" :aria-pressed="!settingsSearch.trim() && activeGroup === group.id" @click="selectGroup(group.id)">
               <strong>{{ group.label }}</strong><span>{{ group.description }}</span>
             </button>
           </nav>
           <div class="settings-sections">
             <header class="settings-category-header">
-              <h2>{{ settingsSearch.trim() ? 'Search results' : currentGroup.label }}</h2>
-              <p>{{ settingsSearch.trim() ? `${visibleSections.length} matching sections` : currentGroup.description }}</p>
-              <nav v-if="visibleSections.length" class="section-shortcuts" aria-label="Sections in this category">
+              <h2>{{ settingsSearch.trim() ? t('ui.search_results') : currentGroup.label }}</h2>
+              <p>{{ settingsSearch.trim() ? t('ui.length_matching_sections', { length: visibleSections.length }) : currentGroup.description }}</p>
+              <nav v-if="visibleSections.length" class="section-shortcuts" :aria-label="t('ui.sections_in_this_category')">
                 <button v-for="section in visibleSections" :key="section.id" @click="scrollTo(section.id)">{{ section.label }}</button>
               </nav>
             </header>
-            <div v-if="!visibleSections.length" class="settings-empty" role="status"><h3>No matching settings</h3><p>Try a different word, such as background, password, or update.</p><button @click="settingsSearch = ''">Clear search</button></div>
+            <div v-if="!visibleSections.length" class="settings-empty" role="status"><h3>{{ t('ui.no_matching_settings') }}</h3><p>{{ t('ui.try_a_different_word_such_as_background_password_or') }}</p><button @click="settingsSearch = ''">{{ t('ui.clear_search') }}</button></div>
             <div id="section-dashboard" v-show="sectionVisible('section-dashboard')" class="section">
-              <div class="section-header"><span class="section-title">Dashboard layout</span></div>
+              <div class="section-header"><span class="section-title">{{ t('ui.dashboard_layout') }}</span></div>
               <label class="dashboard-placement">
                 <input type="checkbox" role="switch" :checked="layoutStore.automatic" @change="layoutStore.setAutomatic(($event.target as HTMLInputElement).checked)" />
-                <span><strong>Automatic placement</strong><small>Keep related metrics together and fit cards to the available screen width. Turn off to use your saved manual layout.</small></span>
+                <span><strong>{{ t('ui.automatic_placement') }}</strong><small>{{ t('ui.keep_related_metrics_together_and_fit_cards_to_the') }}</small></span>
               </label>
             </div>
 
             <!-- Theme Section -->
             <div id="section-appearance" v-show="sectionVisible('section-appearance')" class="section">
               <div class="section-header">
-                <span class="section-title">Appearance</span>
+                <span class="section-title">{{ t('settings.appearance') }}</span>
                 <span :class="['badge', theme.theme === 'dark' ? 'badge-gray' : 'badge-green']">
                   {{ theme.theme }}
                 </span>
               </div>
-              <p class="section-desc">Switch between dark and light mode.</p>
+              <p class="section-desc">{{ t('ui.switch_between_dark_and_light_mode') }}</p>
               <div class="theme-toggle-row">
                 <button
                   type="button"
                   :class="['theme-btn', { active: theme.theme === 'dark' }]"
                   @click="theme.setTheme('dark')"
-                >◑ Dark</button>
+                >{{ t('ui.dark') }}</button>
                 <button
                   type="button"
                   :class="['theme-btn', { active: theme.theme === 'light' }]"
                   @click="theme.setTheme('light')"
-                >○ Light</button>
+                >{{ t('ui.light') }}</button>
                 <button
                   type="button"
                   :class="['theme-btn', { active: theme.theme === 'auto' }]"
                   @click="theme.setTheme('auto')"
-                >⟳ Auto</button>
+                >{{ t('ui.auto') }}</button>
               </div>
               <label class="style-field" style="margin-top: 20px">
-                <span class="style-lbl">Surface transparency — {{ bg.settings.surfaceTransparency }}%</span>
+                <span class="style-lbl">{{ t('ui.surface_transparency') }} {{ bg.settings.surfaceTransparency }}%</span>
                 <input type="range" class="interval-slider" min="0" max="90" step="1" :disabled="!bg.ready" :value="bg.settings.surfaceTransparency" @input="bg.setTransparency(+($event.target as HTMLInputElement).value)" />
-                <span class="style-hint">Let the background show through cards, the sidebar, navigation, and controls. Text and icons stay opaque. Shared with Android.</span>
+                <span class="style-hint">{{ t('ui.let_the_background_show_through_cards_the_sidebar_navigation') }}</span>
               </label>
               <p v-if="bg.error" class="upload-error" role="alert">{{ bg.error }}</p>
             </div>
@@ -72,14 +72,13 @@
             <!-- Stylistic Settings Section -->
             <div id="section-style" v-show="sectionVisible('section-style')" class="section">
               <div class="section-header stylistic-header">
-                <span class="section-title">Stylistic Settings</span>
+                <span class="section-title">{{ t('settings.stylistic') }}</span>
                 <span :class="['badge', theme.hasStyleOverrides ? 'badge-green' : 'badge-gray']">
-                  {{ theme.hasStyleOverrides ? 'Customized' : 'Defaults' }}
+                  {{ theme.hasStyleOverrides ? t('ui.customized') : t('ui.defaults') }}
                 </span>
               </div>
               <p class="section-desc">
-                Adjust visual styling only. Theme mode stays unchanged, and resetting here restores
-                colors and typography without affecting any non-stylistic settings.
+                {{ t('ui.adjust_visual_styling_only_theme_mode_stays_unchanged_and') }}
               </p>
 
               <div class="style-grid">
@@ -100,9 +99,9 @@
               <div class="style-toggles">
                 <div class="toggle-setting-row">
                   <div>
-                    <span class="style-lbl">High contrast mode</span>
+                    <span class="style-lbl">{{ t('ui.high_contrast_mode') }}</span>
                     <p class="style-toggle-desc">
-                      Brighter text and darker backgrounds for night viewing.
+                      {{ t('ui.brighter_text_and_darker_backgrounds_for_night_viewing') }}
                     </p>
                   </div>
                   <button
@@ -110,15 +109,15 @@
                     :class="['theme-btn', 'contrast-btn', { active: isHighContrast }]"
                     @click="updateHighContrast(!isHighContrast)"
                   >
-                    {{ isHighContrast ? 'On' : 'Off' }}
+                    {{ isHighContrast ? t('common.on') : t('common.off') }}
                   </button>
                 </div>
 
                 <div class="toggle-setting-row">
                   <div>
-                    <span class="style-lbl">Animation level</span>
+                    <span class="style-lbl">{{ t('ui.animation_level') }}</span>
                     <p class="style-toggle-desc">
-                      Control how much motion is used for buttons, hovers, and page switches.
+                      {{ t('ui.control_how_much_motion_is_used_for_buttons_hovers') }}
                     </p>
                   </div>
                   <div class="theme-toggle-row animation-toggle-row">
@@ -127,21 +126,21 @@
                       :class="['theme-btn', { active: selectedAnimationLevel === 'all' }]"
                       @click="updateAnimationLevel('all')"
                     >
-                      All Animations
+                      {{ t('ui.all_animations') }}
                     </button>
                     <button
                       type="button"
                       :class="['theme-btn', { active: selectedAnimationLevel === 'reduced' }]"
                       @click="updateAnimationLevel('reduced')"
                     >
-                      Reduced Animations
+                      {{ t('ui.reduced_animations') }}
                     </button>
                     <button
                       type="button"
                       :class="['theme-btn', { active: selectedAnimationLevel === 'none' }]"
                       @click="updateAnimationLevel('none')"
                     >
-                      No Animations
+                      {{ t('ui.no_animations') }}
                     </button>
                   </div>
                 </div>
@@ -149,7 +148,7 @@
 
               <div class="typography-grid">
                 <label class="style-field style-field-wide">
-                  <span class="style-lbl">Font</span>
+                  <span class="style-lbl">{{ t('ui.font') }}</span>
                   <select
                     class="style-select"
                     :value="theme.resolvedStyleSettings.font"
@@ -162,7 +161,7 @@
                 </label>
 
                 <label class="style-field style-field-wide">
-                  <span class="style-lbl">Base font size</span>
+                  <span class="style-lbl">{{ t('ui.base_font_size') }}</span>
                   <div class="font-size-control">
                     <input
                       type="range"
@@ -173,7 +172,7 @@
                       step="1"
                       @input="updateFontSize(parseInt(($event.target as HTMLInputElement).value))"
                     />
-                    <span class="font-size-value">{{ theme.resolvedStyleSettings.fontSize }}px</span>
+                    <span class="font-size-value">{{ theme.resolvedStyleSettings.fontSize }}{{ t('ui.px') }}</span>
                   </div>
                 </label>
               </div>
@@ -184,7 +183,7 @@
                   :disabled="!theme.hasStyleOverrides"
                   @click="resetStyleSettings"
                 >
-                  Return stylistic settings to defaults
+                  {{ t('ui.return_stylistic_settings_to_defaults') }}
                 </BaseButton>
               </div>
             </div>
@@ -192,7 +191,7 @@
             <!-- Background Section -->
             <div id="section-backgrounds" v-show="sectionVisible('section-backgrounds')" class="section">
               <div class="section-header">
-                <span class="section-title">Backgrounds</span>
+                <span class="section-title">{{ t('settings.backgrounds') }}</span>
                 <span :class="['badge', bg.hasCustomBg ? 'badge-green' : 'badge-gray']">
                   {{ bg.hasCustomBg ? 'customized' : 'defaults' }}
                 </span>
@@ -203,15 +202,15 @@
             <!-- Display Preferences Section -->
             <div id="section-display" v-show="sectionVisible('section-display')" class="section">
               <div class="section-header">
-                <span class="section-title">Display Preferences</span>
-                <span class="badge badge-gray">Units</span>
+                <span class="section-title">{{ t('settings.display') }}</span>
+                <span class="badge badge-gray">{{ t('ui.units') }}</span>
               </div>
-              <p class="section-desc">Choose how memory and network speed are displayed across the dashboard.</p>
+              <p class="section-desc">{{ t('ui.choose_how_memory_and_network_speed_are_displayed_across') }}</p>
 
               <div class="display-pref-row">
                 <div>
-                  <span class="style-lbl">RAM unit</span>
-                  <p class="style-toggle-desc">Show memory values in gigabytes or megabytes.</p>
+                  <span class="style-lbl">{{ t('ui.ram_unit') }}</span>
+                  <p class="style-toggle-desc">{{ t('ui.show_memory_values_in_gigabytes_or_megabytes') }}</p>
                 </div>
                 <div class="theme-toggle-row">
                   <button
@@ -229,27 +228,27 @@
 
               <div class="display-pref-row">
                 <div>
-                  <span class="style-lbl">Network speed unit</span>
-                  <p class="style-toggle-desc">MB/s = megabytes per second. Mbps = megabits per second (8× larger value).</p>
+                  <span class="style-lbl">{{ t('ui.network_speed_unit') }}</span>
+                  <p class="style-toggle-desc">{{ t('ui.mb_s_megabytes_per_second_mbps_megabits_per_second') }}</p>
                 </div>
                 <div class="theme-toggle-row">
                   <button
                     type="button"
                     :class="['theme-btn', { active: displayPrefs.networkUnit === 'mb_s' }]"
                     @click="displayPrefs.setNetworkUnit('mb_s')"
-                  >MB/s</button>
+                  >{{ t('ui.mb_s') }}</button>
                   <button
                     type="button"
                     :class="['theme-btn', { active: displayPrefs.networkUnit === 'mbps' }]"
                     @click="displayPrefs.setNetworkUnit('mbps')"
-                  >Mbps</button>
+                  >{{ t('ui.mbps') }}</button>
                 </div>
               </div>
 
               <div class="display-pref-row">
                 <div>
-                  <span class="style-lbl">Storage unit</span>
-                  <p class="style-toggle-desc">GB always shows gigabytes. TB auto switches to terabytes when a disk reaches 1 TB. Always TB forces terabytes everywhere.</p>
+                  <span class="style-lbl">{{ t('ui.storage_unit') }}</span>
+                  <p class="style-toggle-desc">{{ t('ui.gb_always_shows_gigabytes_tb_auto_switches_to_terabytes') }}</p>
                 </div>
                 <div class="theme-toggle-row">
                   <button
@@ -261,12 +260,12 @@
                     type="button"
                     :class="['theme-btn', { active: displayPrefs.storageUnit === 'auto_tb' }]"
                     @click="displayPrefs.setStorageUnit('auto_tb')"
-                  >TB auto</button>
+                  >{{ t('ui.tb_auto') }}</button>
                   <button
                     type="button"
                     :class="['theme-btn', { active: displayPrefs.storageUnit === 'tb' }]"
                     @click="displayPrefs.setStorageUnit('tb')"
-                  >Always TB</button>
+                  >{{ t('ui.always_tb') }}</button>
                 </div>
               </div>
             </div>
@@ -274,10 +273,10 @@
             <!-- Update Frequency Section -->
             <div id="section-frequency" v-show="sectionVisible('section-frequency')" class="section">
               <div class="section-header">
-                <span class="section-title">Update Frequency</span>
+                <span class="section-title">{{ t('settings.frequency') }}</span>
                 <span class="badge badge-green">{{ intervalLabel }}</span>
               </div>
-              <p class="section-desc">How often the dashboard polls new metrics. Lower = more live, higher = less CPU overhead.</p>
+              <p class="section-desc">{{ t('ui.how_often_the_dashboard_polls_new_metrics_lower_more') }}</p>
 
               <div class="interval-control">
                 <span class="interval-bound">0.4s</span>
@@ -307,32 +306,31 @@
             <!-- Alerts Section -->
             <div id="section-alerts" v-show="sectionVisible('section-alerts')" class="section">
               <div class="section-header">
-                <span class="section-title">Alert Thresholds</span>
-                <span class="badge badge-gray">Always-on monitoring</span>
+                <span class="section-title">{{ t('settings.alerts') }}</span>
+                <span class="badge badge-gray">{{ t('ui.always_on_monitoring') }}</span>
               </div>
-              <p class="section-desc">Configure thresholds, sustained timeframes, and severity for CPU, RAM, disks, GPUs, GPU temperature, and per-interface network throughput. A metric must stay beyond its threshold for the full timeframe before the server sends notifications.</p>
+              <p class="section-desc">{{ t('ui.configure_thresholds_sustained_timeframes_and_severity_for_cpu_ram') }}</p>
 
               <div class="disk-scope">
-                <span class="style-lbl">Disk alert source</span>
+                <span class="style-lbl">{{ t('ui.disk_alert_source') }}</span>
                 <div class="theme-toggle-row disk-scope-toggle">
                   <button
                     type="button"
                     :class="['theme-btn', { active: alerts.diskScope === 'physical' }]"
                     @click="alerts.setDiskScope('physical')"
                   >
-                    Actual disks only
+                    {{ t('ui.actual_disks_only') }}
                   </button>
                   <button
                     type="button"
                     :class="['theme-btn', { active: alerts.diskScope === 'all' }]"
                     @click="alerts.setDiskScope('all')"
                   >
-                    All mounts
+                    {{ t('ui.all_mounts') }}
                   </button>
                 </div>
                 <p class="disk-scope-note">
-                  Default is actual storage devices only, so virtual mounts like /snap do not trigger
-                  disk alerts unless you include all mounts.
+                  {{ t('ui.default_is_actual_storage_devices_only_so_virtual_mounts') }}
                 </p>
               </div>
 
@@ -352,7 +350,7 @@
                   </div>
                   <div class="alert-rule-controls">
                     <label class="alert-threshold-field">
-                      <span class="style-lbl">Threshold</span>
+                      <span class="style-lbl">{{ t('ui.threshold') }}</span>
                       <span class="alert-threshold-input-wrap">
                         <input
                           type="number"
@@ -369,11 +367,11 @@
                         <span class="alert-threshold-unit">{{ metric.unit }}</span>
                       </span>
                       <span class="alert-off-note">
-                        {{ alerts.thresholds[metric.key] === 0 ? 'Disabled' : 'Set to 0 to disable' }}
+                        {{ alerts.thresholds[metric.key] === 0 ? t('common.disabled') : t('ui.set_to_0_to_disable') }}
                       </span>
                     </label>
                     <label class="alert-duration-field">
-                      <span class="style-lbl">Sustain for</span>
+                      <span class="style-lbl">{{ t('ui.sustain_for') }}</span>
                       <span class="alert-threshold-input-wrap">
                         <input
                           type="number"
@@ -387,14 +385,14 @@
                             Number.parseFloat(($event.target as HTMLInputElement).value),
                           )"
                         />
-                        <span class="alert-threshold-unit">seconds</span>
+                        <span class="alert-threshold-unit">{{ t('ui.seconds') }}</span>
                       </span>
                       <span class="alert-off-note">
-                        {{ alerts.durations[metric.key] === 0 ? 'Immediate' : 'Continuous breach' }}
+                        {{ alerts.durations[metric.key] === 0 ? t('ui.immediate') : t('ui.continuous_breach') }}
                       </span>
                     </label>
                     <div class="alert-severity-control">
-                      <span class="style-lbl">Severity</span>
+                      <span class="style-lbl">{{ t('ui.severity') }}</span>
                       <div class="theme-toggle-row">
                         <button
                           v-for="severity in severityOptions"
@@ -417,7 +415,7 @@
 
             <div id="section-version" v-show="sectionVisible('section-version')" class="section">
               <div class="section-header">
-                <span class="section-title">Version & Updates</span>
+                <span class="section-title">{{ t('settings.version') }}</span>
                 <span
                   :class="[
                     'badge',
@@ -430,54 +428,51 @@
                 >
                   {{
                     versionInfo?.browser_updates_available === false
-                      ? 'Manual updates'
+                      ? t('ui.manual_updates')
                       : restarting || versionInfo?.restart_pending
-                        ? 'Restarting'
+                        ? t('ui.restarting')
                         : versionInfo?.update_in_progress
-                          ? 'Installing'
+                          ? t('ui.installing')
                           : versionInfo?.check_in_progress
-                            ? 'Checking'
+                            ? t('ui.checking')
                             : versionInfo?.update_available
-                              ? 'Update available'
-                              : 'Up to date'
+                              ? t('ui.update_available')
+                              : t('ui.up_to_date')
                   }}
                 </span>
               </div>
               <p v-if="versionInfo?.browser_updates_available === false" class="section-desc">
-                The browser updater needs setup. Run <code>carbonpanelctl update</code> as root
-                over SSH once to install the updater integration.
+                {{ t('ui.the_browser_updater_needs_setup_run') }} <code>carbonpanelctl update</code> {{ t('ui.as_root_over_ssh_once_to_install_the_updater') }}
               </p>
               <p v-else class="section-desc">
-                Check the installed GitHub branch for new commits and install updates here.
-                Updates continue running while the panel restarts. The proxy saved in Settings is
-                used for downloads.
+                {{ t('ui.check_the_installed_github_branch_for_new_commits_and') }}
               </p>
 
               <div class="version-grid">
                 <div class="info-row">
-                  <span class="info-lbl">Current</span>
+                  <span class="info-lbl">{{ t('ui.current') }}</span>
                   <span class="info-val">
-                    {{ versionInfo?.current_version ?? 'Unknown' }}
+                    {{ versionInfo?.current_version ?? t('common.unknown') }}
                     <span v-if="versionInfo?.current_commit" class="commit-id">
                       {{ versionInfo.current_commit.slice(0, 8) }}
                     </span>
                   </span>
                 </div>
                 <div class="info-row">
-                  <span class="info-lbl">Latest</span>
+                  <span class="info-lbl">{{ t('ui.latest') }}</span>
                   <span class="info-val">
-                    {{ versionInfo?.latest_version ?? 'Not checked yet' }}
+                    {{ versionInfo?.latest_version ?? t('ui.not_checked_yet') }}
                     <span v-if="versionInfo?.latest_commit" class="commit-id">
                       {{ versionInfo.latest_commit.slice(0, 8) }}
                     </span>
                   </span>
                 </div>
                 <div class="info-row">
-                  <span class="info-lbl">Checked</span>
-                  <span class="info-val text-muted">{{ versionInfo?.checked_at ?? 'Never' }}</span>
+                  <span class="info-lbl">{{ t('ui.checked') }}</span>
+                  <span class="info-val text-muted">{{ versionInfo?.checked_at ?? t('ui.never') }}</span>
                 </div>
                 <div v-if="versionInfo?.error" class="info-row">
-                  <span class="info-lbl">Status</span>
+                  <span class="info-lbl">{{ t('docker.status') }}</span>
                   <span class="info-val text-muted">{{ versionInfo.error }}</span>
                 </div>
               </div>
@@ -491,22 +486,21 @@
                 </div>
                 <div class="restart-countdown-copy">
                   <strong>
-                    {{ restartTimedOut ? 'Panel did not reconnect automatically' : 'Panel is restarting' }}
+                    {{ restartTimedOut ? t('ui.panel_did_not_reconnect_automatically') : t('ui.panel_is_restarting') }}
                   </strong>
                   <template v-if="restartTimedOut">
                     <span>
-                      The automatic wait has stopped. Reload now if the service is back, or retry the
-                      connection checks without leaving this page.
+                      {{ t('ui.the_automatic_wait_has_stopped_reload_now_if_the') }}
                     </span>
                     <div class="restart-countdown-actions">
-                      <BaseButton variant="ghost" @click="retryRestartConnection">Try again</BaseButton>
-                      <BaseButton variant="primary" @click="reloadPanel">Reload now</BaseButton>
+                      <BaseButton variant="ghost" @click="retryRestartConnection">{{ t('ui.try_again') }}</BaseButton>
+                      <BaseButton variant="primary" @click="reloadPanel">{{ t('ui.reload_now') }}</BaseButton>
                     </div>
                   </template>
                   <span v-else>
-                    Checking every 2 seconds
-                    {{ restartCountdown > 0 ? `· ${restartCountdown}s until manual controls appear.` : '· reconnecting…' }}
-                    This page will reload as soon as the updated backend answers.
+                    {{ t('ui.checking_every_2_seconds') }}
+                    {{ restartCountdown > 0 ? t('ui.restartcountdown_s_until_manual_controls_appear', { restartCountdown: restartCountdown }) : t('ui.reconnecting') }}
+                    {{ t('ui.this_page_will_reload_as_soon_as_the_updated') }}
                   </span>
                 </div>
               </div>
@@ -518,7 +512,7 @@
                     :disabled="versionInfo?.browser_updates_available === false || versionActionLoading || !!versionInfo?.update_in_progress"
                     @click="checkForUpdates"
                   >
-                    {{ versionInfo?.check_in_progress ? 'Checking…' : 'Check for Updates' }}
+                    {{ versionInfo?.check_in_progress ? t('ui.checking_2') : t('ui.check_for_updates') }}
                   </BaseButton>
 
                   <BaseButton
@@ -533,10 +527,10 @@
                   >
                     {{
                       versionInfo?.update_in_progress
-                        ? 'Installing…'
+                        ? t('ui.installing_2')
                         : versionActionLoading
-                          ? 'Working…'
-                          : 'Install Update'
+                          ? t('ui.working')
+                          : t('ui.install_update')
                     }}
                   </BaseButton>
 
@@ -547,7 +541,7 @@
                     target="_blank"
                     rel="noreferrer"
                   >
-                    View Release Notes
+                    {{ t('ui.view_release_notes') }}
                   </a>
                 </div>
 
@@ -573,15 +567,15 @@
 
               <div class="log-box-wrap">
                 <div class="log-box-header">
-                  <span class="log-box-title">Service Logs</span>
-                  <span v-if="logsLoading" class="log-box-hint">refreshing…</span>
+                  <span class="log-box-title">{{ t('ui.service_logs') }}</span>
+                  <span v-if="logsLoading" class="log-box-hint">{{ t('ui.refreshing_2') }}</span>
                   <button class="log-refresh-btn" :disabled="logsLoading" @click="fetchServiceLogs">↺</button>
                 </div>
                 <div ref="logsBox" class="log-box">
                   <template v-if="serviceLogs.length">
                     <div v-for="(line, i) in serviceLogs" :key="i" class="log-line">{{ line }}</div>
                   </template>
-                  <div v-else class="log-empty">no logs yet — run a check or update to see output here</div>
+                  <div v-else class="log-empty">{{ t('ui.no_logs_yet_run_a_check_or_update_to') }}</div>
                 </div>
               </div>
             </div>
@@ -589,7 +583,7 @@
             <!-- 2FA Section -->
             <div id="section-2fa" v-show="sectionVisible('section-2fa')" class="section">
               <div class="section-header">
-                <span class="section-title">Two-Factor Authentication</span>
+                <span class="section-title">{{ t('settings.twofa') }}</span>
                 <span :class="['badge', auth.user?.totp_enabled ? 'badge-green' : 'badge-gray']">
                   {{ auth.user?.totp_enabled ? 'enabled' : 'disabled' }}
                 </span>
@@ -597,12 +591,12 @@
 
               <!-- Enable flow -->
               <template v-if="!auth.user?.totp_enabled">
-                <p class="section-desc">Add an extra layer of security with a TOTP authenticator app (Google Authenticator, Authy, etc.)</p>
+                <p class="section-desc">{{ t('ui.add_an_extra_layer_of_security_with_a_totp') }}</p>
 
                 <div v-if="!setupData" class="setup-start">
                   <BaseInput
                     v-model="setupPassword"
-                    label="Current Password"
+                    :label="t('ui.current_password_2')"
                     id="setup-password"
                     type="password"
                     autocomplete="current-password"
@@ -614,25 +608,25 @@
                     @click="startSetup"
                     :disabled="setupLoading || !setupPassword"
                   >
-                    {{ setupLoading ? 'Loading…' : 'Set up 2FA' }}
+                    {{ setupLoading ? t('ui.loading') : t('ui.set_up_2fa') }}
                   </BaseButton>
                 </div>
 
                 <div v-else class="setup-flow">
                   <div class="qr-block">
-                    <p class="step-label">1. Scan with your authenticator app</p>
+                    <p class="step-label">{{ t('ui.1_scan_with_your_authenticator_app') }}</p>
                     <canvas ref="qrCanvas" class="qr-canvas" />
                     <details class="manual-entry">
-                      <summary>Enter key manually</summary>
+                      <summary>{{ t('ui.enter_key_manually') }}</summary>
                       <code class="secret-key">{{ setupData.secret }}</code>
                     </details>
                   </div>
 
                   <form class="confirm-form" @submit.prevent="handleEnable">
-                    <p class="step-label">2. Enter the 6-digit code to confirm</p>
+                    <p class="step-label">{{ t('ui.2_enter_the_6_digit_code_to_confirm') }}</p>
                     <BaseInput
                       v-model="confirmCode"
-                      label="Code"
+                      :label="t('ui.code')"
                       id="enable-code"
                       placeholder="000000"
                       inputmode="numeric"
@@ -641,7 +635,7 @@
                     />
                     <p v-if="enableError" class="error-msg">{{ enableError }}</p>
                     <BaseButton variant="primary" :disabled="confirmCode.length !== 6 || enableLoading">
-                      {{ enableLoading ? 'Verifying…' : 'Enable 2FA' }}
+                      {{ enableLoading ? t('ui.verifying') : t('ui.enable_2fa') }}
                     </BaseButton>
                   </form>
                 </div>
@@ -649,11 +643,11 @@
 
               <!-- Disable flow -->
               <template v-else>
-                <p class="section-desc">2FA is active. Re-enter your password and current code to disable it.</p>
+                <p class="section-desc">{{ t('ui.2fa_is_active_re_enter_your_password_and_current') }}</p>
                 <form class="confirm-form" @submit.prevent="handleDisable">
                   <BaseInput
                     v-model="disablePassword"
-                    label="Current Password"
+                    :label="t('ui.current_password_2')"
                     id="disable-password"
                     type="password"
                     autocomplete="current-password"
@@ -661,7 +655,7 @@
                   />
                   <BaseInput
                     v-model="disableCode"
-                    label="Current TOTP Code"
+                    :label="t('ui.current_totp_code')"
                     id="disable-code"
                     placeholder="000000"
                     inputmode="numeric"
@@ -669,7 +663,7 @@
                   />
                   <p v-if="disableError" class="error-msg">{{ disableError }}</p>
                   <BaseButton variant="danger" :disabled="!disablePassword || disableCode.length !== 6 || disableLoading">
-                    {{ disableLoading ? 'Disabling…' : 'Disable 2FA' }}
+                    {{ disableLoading ? t('ui.disabling') : t('ui.disable_2fa') }}
                   </BaseButton>
                 </form>
               </template>
@@ -678,37 +672,34 @@
             <!-- Passkeys Section -->
             <div id="section-passkeys" v-show="sectionVisible('section-passkeys')" class="section">
               <div class="section-header">
-                <span class="section-title">Passkeys</span>
+                <span class="section-title">{{ t('ui.passkeys') }}</span>
                 <span class="badge badge-gray">{{ passkeys.length }}</span>
               </div>
               <p class="section-desc">
-                Passkeys are a passwordless sign-in method protected by your device PIN,
-                fingerprint, face, or security key. Password + authenticator code remains
-                available as your fallback sign-in method.
+                {{ t('ui.passkeys_are_a_passwordless_sign_in_method_protected_by') }}
               </p>
 
               <p v-if="!passkeySupport.available" class="passkey-compat">
-                {{ passkeySupport.reason }} Open CarbonPanel through a stable HTTPS hostname
-                whose certificate is trusted by this device to enroll or use a passkey.
+                {{ passkeySupport.reason }} {{ t('ui.open_carbonpanel_through_a_stable_https_hostname_whose_certificate') }}
               </p>
 
-              <div v-if="passkeysLoading" class="section-loading">Loading…</div>
-              <div v-else-if="!passkeys.length" class="section-empty">No passkeys registered.</div>
+              <div v-if="passkeysLoading" class="section-loading">{{ t('ui.loading') }}</div>
+              <div v-else-if="!passkeys.length" class="section-empty">{{ t('ui.no_passkeys_registered') }}</div>
               <div v-else class="device-list">
                 <div v-for="passkey in passkeys" :key="passkey.id" class="device-row">
                   <div class="device-info">
                     <span class="device-name">{{ passkey.device_name }}</span>
                     <span class="device-meta">
-                      {{ passkey.rp_id }} · added {{ fmtDate(passkey.created_at) }}
-                      <template v-if="passkey.last_used_at"> · used {{ fmtDate(passkey.last_used_at) }}</template>
+                      {{ passkey.rp_id }} {{ t('ui.added') }} {{ fmtDate(passkey.created_at) }}
+                      <template v-if="passkey.last_used_at"> {{ t('ui.used_2') }} {{ fmtDate(passkey.last_used_at) }}</template>
                     </span>
                   </div>
                   <button
                     class="revoke-btn"
                     :disabled="passkeyBusy || !passkeyPassword || (auth.user?.totp_enabled && passkeyTotp.length !== 6)"
-                    title="Enter your password and current 2FA code below before removing a passkey"
+                    :title="t('ui.enter_your_password_and_current_2fa_code_below_before')"
                     @click="deletePasskey(passkey)"
-                  >Remove</button>
+                  >{{ t('ui.remove') }}</button>
                 </div>
               </div>
 
@@ -716,14 +707,14 @@
                 <BaseInput
                   v-if="passkeySupport.available"
                   v-model="passkeyName"
-                  label="Passkey Name"
+                  :label="t('ui.passkey_name')"
                   id="passkey-name"
-                  placeholder="MacBook Touch ID, YubiKey, etc."
+                  :placeholder="t('ui.macbook_touch_id_yubikey_etc')"
                   maxlength="80"
                 />
                 <BaseInput
                   v-model="passkeyPassword"
-                  label="Current Password"
+                  :label="t('ui.current_password_2')"
                   id="passkey-password"
                   type="password"
                   autocomplete="current-password"
@@ -731,7 +722,7 @@
                 <BaseInput
                   v-if="auth.user?.totp_enabled"
                   v-model="passkeyTotp"
-                  label="Current TOTP Code"
+                  :label="t('ui.current_totp_code')"
                   id="passkey-totp"
                   placeholder="000000"
                   inputmode="numeric"
@@ -743,7 +734,7 @@
                   :disabled="passkeyBusy || !passkeyName.trim() || !passkeyPassword || (auth.user?.totp_enabled && passkeyTotp.length !== 6)"
                   @click="registerPasskey"
                 >
-                  {{ passkeyBusy ? 'Waiting for passkey…' : 'Add passkey' }}
+                  {{ passkeyBusy ? t('ui.waiting_for_passkey') : t('ui.add_passkey') }}
                 </BaseButton>
               </div>
               <p v-if="passkeyError" class="error-msg">{{ passkeyError }}</p>
@@ -753,29 +744,29 @@
             <!-- Account info + change credentials -->
             <div id="section-account" v-show="sectionVisible('section-account')" class="section">
               <div class="section-header">
-                <span class="section-title">Account</span>
+                <span class="section-title">{{ t('settings.account') }}</span>
               </div>
               <div class="account-info">
                 <div class="info-row">
-                  <span class="info-lbl">Username</span>
+                  <span class="info-lbl">{{ t('ui.username') }}</span>
                   <span class="info-val">{{ auth.user?.username }}</span>
                 </div>
                 <div class="info-row">
-                  <span class="info-lbl">User ID</span>
+                  <span class="info-lbl">{{ t('ui.user_id') }}</span>
                   <span class="info-val text-muted">{{ auth.user?.id }}</span>
                 </div>
               </div>
 
               <div class="change-creds-toggle">
                 <button type="button" class="toggle-link" @click="showChangeCreds = !showChangeCreds">
-                  {{ showChangeCreds ? '▲ hide' : '▼ change username / password' }}
+                  {{ showChangeCreds ? t('ui.hide') : t('ui.change_username_password') }}
                 </button>
               </div>
 
               <form v-if="showChangeCreds" class="confirm-form" @submit.prevent="handleChangeCreds">
                 <BaseInput
                   v-model="credsForm.currentPassword"
-                  label="Current Password"
+                  :label="t('ui.current_password_2')"
                   id="current-password"
                   type="password"
                   placeholder="••••••••"
@@ -783,13 +774,13 @@
                 />
                 <BaseInput
                   v-model="credsForm.newUsername"
-                  label="New Username (optional)"
+                  :label="t('ui.new_username_optional_2')"
                   id="new-username"
                   :placeholder="auth.user?.username ?? ''"
                 />
                 <BaseInput
                   v-model="credsForm.newPassword"
-                  label="New Password (optional, min 8 chars)"
+                  :label="t('ui.new_password_optional_min_8_chars')"
                   id="new-password"
                   type="password"
                   placeholder="••••••••"
@@ -800,7 +791,7 @@
                   variant="primary"
                   :disabled="!credsForm.currentPassword || credsLoading"
                 >
-                  {{ credsLoading ? 'Saving…' : 'Save Changes' }}
+                  {{ credsLoading ? t('settings.saving') : t('ui.save_changes') }}
                 </BaseButton>
               </form>
             </div>
@@ -809,28 +800,21 @@
             <div id="section-language" v-show="sectionVisible('section-language')" class="section">
               <div class="section-header">
                 <span class="section-title">{{ t('settings.language') }}</span>
-                <span class="badge badge-gray">{{ locale.locale.toUpperCase() }}</span>
               </div>
               <p class="section-desc">{{ t('settings.languageDesc') }}</p>
-              <div class="theme-toggle-row">
-                <button
-                  type="button"
-                  :class="['theme-btn', { active: locale.locale === 'en' }]"
-                  @click="locale.setLocale('en')"
-                >English</button>
-                <button
-                  type="button"
-                  :class="['theme-btn', { active: locale.locale === 'zh' }]"
-                  @click="locale.setLocale('zh')"
-                >中文</button>
-              </div>
+              <select v-model="locale.preference" class="style-select language-select" :aria-label="t('settings.language')">
+                <option value="system">{{ t('ui.system_language') }}</option>
+                <option v-for="(name, code) in languageNames" :key="code" :value="code" :lang="code">
+                  {{ name }}
+                </option>
+              </select>
             </div>
 
             <!-- Notifications Section -->
             <div id="section-webhooks" v-show="sectionVisible('section-webhooks')" class="section">
               <div class="section-header">
                 <span class="section-title">{{ t('settings.webhooks') }}</span>
-                <span class="badge badge-gray">{{ webhooks.length }} configured</span>
+                <span class="badge badge-gray">{{ t('ui.count_configured', { count: webhooks.length }) }}</span>
               </div>
               <p class="section-desc">{{ t('settings.webhooksDesc') }}</p>
 
@@ -923,7 +907,7 @@
                       v-model="newSmtpHost"
                       :label="t('settings.smtpHost')"
                       id="smtp-host"
-                      placeholder="smtp.example.com"
+                      :placeholder="t('ui.smtp_example_com')"
                     />
                     <BaseInput
                       v-model="newSmtpPort"
@@ -1013,21 +997,21 @@
             <!-- Devices Section -->
             <div id="section-devices" v-show="sectionVisible('section-devices')" class="section">
               <div class="section-header">
-                <span class="section-title">Active Sessions</span>
+                <span class="section-title">{{ t('sessions.title') }}</span>
                 <span class="badge badge-gray">{{ devices.length }}</span>
               </div>
               <p class="section-desc">
-                Devices currently signed in. Revoking a session immediately invalidates that login token.
+                {{ t('ui.devices_currently_signed_in_revoking_a_session_immediately_invalidates') }}
               </p>
-              <div v-if="devicesLoading" class="section-loading">Loading…</div>
-              <div v-else-if="!devices.length" class="section-empty">No active sessions.</div>
+              <div v-if="devicesLoading" class="section-loading">{{ t('ui.loading') }}</div>
+              <div v-else-if="!devices.length" class="section-empty">{{ t('sessions.noSessions') }}</div>
               <div v-else class="device-list">
                 <div v-for="dev in devices" :key="dev.id" class="device-row">
                   <div class="device-info">
                     <span class="device-name">{{ dev.name }}</span>
-                    <span class="device-meta">{{ dev.ip_address || 'unknown IP' }} · last seen {{ fmtDate(dev.last_seen) }}</span>
+                    <span class="device-meta">{{ dev.ip_address || t('ui.unknown_ip') }} {{ t('ui.last_seen') }} {{ fmtDate(dev.last_seen) }}</span>
                   </div>
-                  <button class="revoke-btn" @click="revokeDevice(dev.id)">Revoke</button>
+                  <button class="revoke-btn" @click="revokeDevice(dev.id)">{{ t('ui.revoke') }}</button>
                 </div>
               </div>
               <p v-if="devicesError" class="error-msg">{{ devicesError }}</p>
@@ -1036,21 +1020,17 @@
             <!-- Paired Devices Section -->
             <div id="section-pairing" v-show="sectionVisible('section-pairing')" class="section">
               <div class="section-header">
-                <span class="section-title">Paired Devices</span>
+                <span class="section-title">{{ t('ui.paired_devices') }}</span>
                 <span class="badge badge-gray">{{ pairedCount }}</span>
               </div>
               <p class="section-desc">
-                Pair the CarbonPanel Android app by scanning a QR code. The app gets its own
-                long-lived token, revocable above at any time. Re-authenticate here to create
-                the code; your password and 2FA code are never sent to the phone.
+                {{ t('ui.pair_the_carbonpanel_android_app_by_scanning_a_qr') }}
               </p>
 
               <div class="pair-endpoints">
-                <div class="pair-subhead">Addresses to embed in the code</div>
+                <div class="pair-subhead">{{ t('ui.addresses_to_embed_in_the_code') }}</div>
                 <p class="pair-hint">
-                  The phone tries these in order until one answers. Include an address that
-                  works away from home — a VPN/Tailscale address or a public domain — or the
-                  app will only work on your LAN.
+                  {{ t('ui.the_phone_tries_these_in_order_until_one_answers') }}
                 </p>
                 <label
                   v-for="ep in allEndpoints"
@@ -1069,7 +1049,7 @@
                     @keyup.enter="addEndpoint"
                   />
                   <button class="theme-btn" :disabled="!newEndpoint.trim()" @click="addEndpoint">
-                    Add
+                    {{ t('common.add') }}
                   </button>
                 </div>
                 <p v-if="endpointError" class="error-msg">{{ endpointError }}</p>
@@ -1078,7 +1058,7 @@
               <div class="confirm-form">
                 <BaseInput
                   v-model="pairAuthPassword"
-                  label="Current Password"
+                  :label="t('ui.current_password_2')"
                   id="pair-password"
                   type="password"
                   autocomplete="current-password"
@@ -1087,7 +1067,7 @@
                 <BaseInput
                   v-if="auth.user?.totp_enabled"
                   v-model="pairAuthTotp"
-                  label="Current TOTP Code"
+                  :label="t('ui.current_totp_code')"
                   id="pair-totp"
                   placeholder="000000"
                   inputmode="numeric"
@@ -1102,9 +1082,9 @@
                   :disabled="pairingBusy || !selectedEndpoints.length || !pairAuthPassword || (auth.user?.totp_enabled && pairAuthTotp.length !== 6)"
                   @click="startPairing"
                 >
-                  {{ pairing ? 'New code' : 'Pair a device' }}
+                  {{ pairing ? t('ui.new_code') : t('ui.pair_a_device') }}
                 </button>
-                <button v-if="pairing" class="theme-btn" @click="cancelPairing">Done</button>
+                <button v-if="pairing" class="theme-btn" @click="cancelPairing">{{ t('ui.done') }}</button>
               </div>
 
               <div v-if="pairing" class="pair-panel" :class="{ 'pair-panel--done': pairStatus === 'claimed' }">
@@ -1119,30 +1099,30 @@
                   <img
                     class="pair-qr"
                     :src="`data:image/png;base64,${pairing.qr_png_b64}`"
-                    alt="Pairing QR code"
+                    :alt="t('ui.pairing_qr_code')"
                   />
                   <div v-if="pairStatus === 'claimed'" class="pair-qr-veil">✓</div>
                   <div v-else-if="pairStatus === 'expired'" class="pair-qr-veil pair-qr-veil--stale">
-                    expired
+                    {{ t('ui.expired') }}
                   </div>
                 </div>
 
                 <div class="pair-side">
                   <div class="pair-steps">
-                    <div class="pair-step"><i>1</i><span>Install the CarbonPanel app on your phone</span></div>
-                    <div class="pair-step"><i>2</i><span>Open it and tap <b>Scan pairing code</b></span></div>
-                    <div class="pair-step"><i>3</i><span>Point the camera at this code</span></div>
+                    <div class="pair-step"><i>1</i><span>{{ t('ui.install_the_carbonpanel_app_on_your_phone') }}</span></div>
+                    <div class="pair-step"><i>2</i><span>{{ t('ui.open_it_and_tap') }} <b>{{ t('ui.scan_pairing_code') }}</b></span></div>
+                    <div class="pair-step"><i>3</i><span>{{ t('ui.point_the_camera_at_this_code') }}</span></div>
                   </div>
 
                   <div class="pair-status" :class="pairStatusClass">
                     <template v-if="pairStatus === 'claimed'">
-                      Paired with {{ pairedName || 'device' }} — it's ready to use.
+                      {{ t('ui.paired_with') }} {{ pairedName || 'device' }} {{ t('ui.it_s_ready_to_use') }}
                     </template>
                     <template v-else-if="pairStatus === 'expired'">
-                      Code expired. Generate a new one to try again.
+                      {{ t('ui.code_expired_generate_a_new_one_to_try_again') }}
                     </template>
                     <template v-else>
-                      <span class="pair-pulse" />Waiting for a device to scan…
+                      <span class="pair-pulse" />{{ t('ui.waiting_for_a_device_to_scan') }}
                     </template>
                   </div>
 
@@ -1157,7 +1137,7 @@
                   </div>
 
                   <div v-if="pairStatus !== 'claimed'" class="pair-manual">
-                    <span class="pair-manual-label">Can't scan? Type this code in the app</span>
+                    <span class="pair-manual-label">{{ t('ui.can_t_scan_type_this_code_in_the_app') }}</span>
                     <code class="pair-code">{{ pairing.code }}</code>
                   </div>
                 </div>
@@ -1166,32 +1146,31 @@
 
             <div id="section-proxy" v-show="sectionVisible('section-proxy')" class="section">
               <div class="section-header">
-                <span class="section-title">Outbound Proxy</span>
+                <span class="section-title">{{ t('ui.outbound_proxy') }}</span>
                 <span :class="['badge', proxy.enabled ? 'badge-green' : 'badge-gray']">
                   {{ proxy.enabled ? 'enabled' : 'disabled' }}
                 </span>
               </div>
               <p class="section-desc">
-                Route update checks through an HTTP or SOCKS5 proxy (e.g. Clash on 7890).
-                Useful if GitHub is blocked on your network.
+                {{ t('ui.route_update_checks_through_an_http_or_socks5_proxy') }}
               </p>
 
               <div class="proxy-row">
-                <span class="style-lbl">Enable proxy</span>
+                <span class="style-lbl">{{ t('ui.enable_proxy') }}</span>
                 <button
                   :class="['theme-btn', { active: proxy.enabled }]"
                   :disabled="proxySaving"
                   @click="setProxyEnabled(true)"
-                >On</button>
+                >{{ t('common.on') }}</button>
                 <button
                   :class="['theme-btn', { active: !proxy.enabled }]"
                   :disabled="proxySaving"
                   @click="setProxyEnabled(false)"
-                >Off</button>
+                >{{ t('common.off') }}</button>
               </div>
 
               <div class="proxy-row">
-                <span class="style-lbl">Type</span>
+                <span class="style-lbl">{{ t('ui.type_2') }}</span>
                 <button
                   :class="['theme-btn', { active: proxy.type === 'http' }]"
                   :disabled="proxySaving"
@@ -1206,11 +1185,11 @@
 
               <div class="proxy-fields">
                 <div class="proxy-field">
-                  <span class="style-lbl">Host</span>
+                  <span class="style-lbl">{{ t('ui.host') }}</span>
                   <BaseInput v-model="proxy.host" placeholder="127.0.0.1" @blur="saveProxy" />
                 </div>
                 <div class="proxy-field proxy-field-port">
-                  <span class="style-lbl">Port</span>
+                  <span class="style-lbl">{{ t('ui.port_2') }}</span>
                   <BaseInput v-model.number="proxy.port" type="number" placeholder="7890" @blur="saveProxy" />
                 </div>
               </div>
@@ -1220,7 +1199,7 @@
 
               <div class="proxy-actions">
                 <BaseButton variant="ghost" :disabled="proxyTesting" @click="testProxy">
-                  {{ proxyTesting ? 'Testing…' : 'Test connection' }}
+                  {{ proxyTesting ? t('ui.testing') : t('ui.test_connection') }}
                 </BaseButton>
               </div>
             </div>
@@ -1245,6 +1224,7 @@ import BackgroundSettings from '@/components/settings/BackgroundSettings.vue'
 import { useBackgroundStore } from '@/stores/background'
 import { useDisplayPrefsStore } from '@/stores/displayPrefs'
 import { useLocaleStore } from '@/stores/locale'
+import { languageNames } from '@/i18n'
 import { useDialogStore } from '@/stores/dialog'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { settingsApi, systemApi, webhooksApi, proxyApi, devicesApi, pairingApi, passkeysApi, type SystemVersionResponse, type WebhookResponse, type WebhookCreate, type NotificationKind, type ProxyConfig, type DeviceInfo, type PairingEndpoint, type PairingStart, type PasskeyCredential } from '@/api'
@@ -1267,31 +1247,31 @@ const mainEl = ref<HTMLElement | null>(null)
 
 const settingsSearch = ref('')
 const activeGroup = ref('general')
-const settingsGroups = [
-  { id: 'general', label: 'General', description: 'Dashboard, display, language and refresh rate' },
-  { id: 'appearance', label: 'Appearance', description: 'Theme, backgrounds, colors and motion' },
-  { id: 'notifications', label: 'Notifications', description: 'Alerts and webhook delivery' },
-  { id: 'security', label: 'Account & security', description: 'Password, passkeys, sessions and paired devices' },
-  { id: 'server', label: 'Server', description: 'Updates, service logs and network proxy' },
-]
-const currentGroup = computed(() => settingsGroups.find(group => group.id === activeGroup.value) || settingsGroups[0])
+const settingsGroups = computed(() => [
+  { id: 'general', label: t('ui.general'), description: t('ui.dashboard_display_language_and_refresh_rate') },
+  { id: 'appearance', label: t('settings.appearance'), description: t('ui.theme_backgrounds_colors_and_motion') },
+  { id: 'notifications', label: t('settings.webhooks'), description: t('ui.alerts_and_webhook_delivery') },
+  { id: 'security', label: t('ui.account_security'), description: t('ui.password_passkeys_sessions_and_paired_devices') },
+  { id: 'server', label: t('ui.server'), description: t('ui.updates_service_logs_and_network_proxy') },
+])
+const currentGroup = computed(() => settingsGroups.value.find(group => group.id === activeGroup.value) || settingsGroups.value[0])
 const navSections = computed(() => [
-  { id: 'section-dashboard', group: 'general', label: 'Dashboard layout', keywords: 'automatic auto placement arrange cards widgets manual grid screen' },
-  { id: 'section-appearance', group: 'appearance', label: 'Theme & transparency', keywords: 'dark light auto appearance surfaces opacity' },
-  { id: 'section-style', group: 'appearance', label: 'Colors, typography & motion', keywords: 'stylistic style font size animation contrast accent reset' },
-  { id: 'section-backgrounds', group: 'appearance', label: 'Backgrounds', keywords: 'wallpaper image crop login mobile android picture' },
-  { id: 'section-display', group: 'general', label: 'Display', keywords: 'disks network interfaces metrics scale zoom' },
-  { id: 'section-frequency', group: 'general', label: 'Refresh rate', keywords: 'frequency interval polling updates seconds live' },
-  { id: 'section-alerts', group: 'notifications', label: 'Alerts', keywords: 'threshold cpu ram memory disk gpu temperature severity warning critical' },
-  { id: 'section-version', group: 'server', label: 'Updates & service logs', keywords: 'version release install restart backend check progress' },
-  { id: 'section-2fa', group: 'security', label: 'Two-factor authentication', keywords: '2fa totp authenticator otp security' },
-  { id: 'section-passkeys', group: 'security', label: 'Passkeys', keywords: 'fingerprint biometric webauthn security key' },
-  { id: 'section-account', group: 'security', label: 'Account', keywords: 'username password login credentials' },
-  { id: 'section-language', group: 'general', label: t('settings.language'), keywords: 'language locale translation english chinese' },
+  { id: 'section-dashboard', group: 'general', label: t('ui.dashboard_layout'), keywords: 'automatic auto placement arrange cards widgets manual grid screen' },
+  { id: 'section-appearance', group: 'appearance', label: t('ui.theme_transparency'), keywords: 'dark light auto appearance surfaces opacity' },
+  { id: 'section-style', group: 'appearance', label: t('ui.colors_typography_motion'), keywords: 'stylistic style font size animation contrast accent reset' },
+  { id: 'section-backgrounds', group: 'appearance', label: t('settings.backgrounds'), keywords: 'wallpaper image crop login mobile android picture' },
+  { id: 'section-display', group: 'general', label: t('ui.display'), keywords: 'disks network interfaces metrics scale zoom' },
+  { id: 'section-frequency', group: 'general', label: t('ui.refresh_rate'), keywords: 'frequency interval polling updates seconds live' },
+  { id: 'section-alerts', group: 'notifications', label: t('ui.alerts'), keywords: 'threshold cpu ram memory disk gpu temperature severity warning critical' },
+  { id: 'section-version', group: 'server', label: t('ui.updates_service_logs'), keywords: 'version release install restart backend check progress' },
+  { id: 'section-2fa', group: 'security', label: t('ui.two_factor_authentication'), keywords: '2fa totp authenticator otp security' },
+  { id: 'section-passkeys', group: 'security', label: t('ui.passkeys'), keywords: 'fingerprint biometric webauthn security key' },
+  { id: 'section-account', group: 'security', label: t('settings.account'), keywords: 'username password login credentials' },
+  { id: 'section-language', group: 'general', label: t('settings.language'), keywords: 'language locale translation' },
   { id: 'section-webhooks', group: 'notifications', label: t('settings.webhooks'), keywords: 'notifications webhook delivery url secret test' },
-  { id: 'section-devices', group: 'security', label: 'Sessions', keywords: 'devices active revoke token browser sign out' },
-  { id: 'section-pairing', group: 'security', label: 'Paired Devices', keywords: 'phone android qr pair endpoint certificate https' },
-  { id: 'section-proxy', group: 'server', label: 'Outbound proxy', keywords: 'network http socks connection host port authentication' },
+  { id: 'section-devices', group: 'security', label: t('nav.sessions'), keywords: 'devices active revoke token browser sign out' },
+  { id: 'section-pairing', group: 'security', label: t('ui.paired_devices'), keywords: 'phone android qr pair endpoint certificate https' },
+  { id: 'section-proxy', group: 'server', label: t('ui.outbound_proxy_2'), keywords: 'network http socks connection host port authentication' },
 ])
 const visibleSections = computed(() => {
   const words = settingsSearch.value.toLocaleLowerCase().trim().split(/\s+/).filter(Boolean)
@@ -1322,28 +1302,28 @@ watch(() => route.hash, (hash) => {
   nextTick(() => scrollTo(hash.slice(1)))
 }, { immediate: true })
 
-const alertMetrics: Array<{
+const alertMetrics = computed<Array<{
   key: AlertRuleKey
   label: string
   description: string
   unit: string
   step: number
   max?: number
-}> = [
-  { key: 'cpu', label: 'CPU usage', description: 'Aggregate utilization across all CPU cores.', unit: '%', step: 5, max: 100 },
-  { key: 'ram', label: 'RAM usage', description: 'Percentage of physical memory currently in use.', unit: '%', step: 5, max: 100 },
-  { key: 'disk', label: 'Disk usage', description: 'Used capacity on each selected mount.', unit: '%', step: 5, max: 100 },
-  { key: 'gpuUsage', label: 'GPU utilization', description: 'Utilization on each detected NVIDIA GPU.', unit: '%', step: 5, max: 100 },
-  { key: 'gpuTemp', label: 'GPU temperature', description: 'Temperature on each detected NVIDIA GPU.', unit: '°C', step: 5, max: 150 },
-  { key: 'networkRx', label: 'Network receive', description: 'Inbound throughput on each non-loopback interface.', unit: 'MB/s', step: 0.1 },
-  { key: 'networkTx', label: 'Network transmit', description: 'Outbound throughput on each non-loopback interface.', unit: 'MB/s', step: 0.1 },
-]
+}>>(() => [
+  { key: 'cpu', label: t('ui.cpu_usage'), description: t('ui.aggregate_utilization_across_all_cpu_cores'), unit: '%', step: 5, max: 100 },
+  { key: 'ram', label: t('ui.ram_usage'), description: t('ui.percentage_of_physical_memory_currently_in_use'), unit: '%', step: 5, max: 100 },
+  { key: 'disk', label: t('ui.disk_usage'), description: t('ui.used_capacity_on_each_selected_mount'), unit: '%', step: 5, max: 100 },
+  { key: 'gpuUsage', label: t('ui.gpu_utilization'), description: t('ui.utilization_on_each_detected_nvidia_gpu'), unit: '%', step: 5, max: 100 },
+  { key: 'gpuTemp', label: t('ui.gpu_temperature'), description: t('ui.temperature_on_each_detected_nvidia_gpu'), unit: '°C', step: 5, max: 150 },
+  { key: 'networkRx', label: t('ui.network_receive'), description: t('ui.inbound_throughput_on_each_non_loopback_interface'), unit: 'MB/s', step: 0.1 },
+  { key: 'networkTx', label: t('ui.network_transmit'), description: t('ui.outbound_throughput_on_each_non_loopback_interface'), unit: 'MB/s', step: 0.1 },
+])
 
-const severityOptions: Array<{ value: AlertSeverity; label: string }> = [
-  { value: 'info', label: 'Info' },
-  { value: 'warning', label: 'Warning' },
-  { value: 'critical', label: 'Critical' },
-]
+const severityOptions = computed<Array<{ value: AlertSeverity; label: string }>>(() => [
+  { value: 'info', label: t('ui.info') },
+  { value: 'warning', label: t('ui.warning') },
+  { value: 'critical', label: t('ui.critical') },
+])
 
 const presets = [
   { label: '0.4s', value: 0.4 },
@@ -1354,29 +1334,29 @@ const presets = [
   { label: '30s',  value: 30 },
 ]
 
-const colorFields = [
-  { key: 'bg', label: 'App background' },
-  { key: 'bgCard', label: 'Card background' },
-  { key: 'bgInput', label: 'Input background' },
-  { key: 'border', label: 'Border' },
-  { key: 'fg', label: 'Primary text' },
-  { key: 'fgMuted', label: 'Muted text' },
-  { key: 'fgDim', label: 'Dim text' },
-  { key: 'accent', label: 'Accent' },
-  { key: 'warning', label: 'Warning' },
-  { key: 'danger', label: 'Danger' },
-  { key: 'info', label: 'Info' },
-] as const
+const colorFields = computed(() => [
+  { key: 'bg', label: t('ui.app_background') },
+  { key: 'bgCard', label: t('ui.card_background') },
+  { key: 'bgInput', label: t('ui.input_background') },
+  { key: 'border', label: t('ui.border') },
+  { key: 'fg', label: t('ui.primary_text') },
+  { key: 'fgMuted', label: t('ui.muted_text') },
+  { key: 'fgDim', label: t('ui.dim_text') },
+  { key: 'accent', label: t('ui.accent') },
+  { key: 'warning', label: t('ui.warning') },
+  { key: 'danger', label: t('ui.danger') },
+  { key: 'info', label: t('ui.info') },
+] as const)
 
-type StyleColorKey = typeof colorFields[number]['key']
+type StyleColorKey = (typeof colorFields.value)[number]['key']
 
-const fontOptions = [
-  { label: 'JetBrains Mono', value: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace" },
-  { label: 'Fira Code', value: "'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace" },
-  { label: 'Cascadia Code', value: "'Cascadia Code', 'JetBrains Mono', 'Fira Code', monospace" },
-  { label: 'System Sans', value: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" },
-  { label: 'System Serif', value: "Georgia, 'Times New Roman', serif" },
-]
+const fontOptions = computed(() => [
+  { label: t('ui.jetbrains_mono'), value: "'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace" },
+  { label: t('ui.fira_code'), value: "'Fira Code', 'JetBrains Mono', 'Cascadia Code', monospace" },
+  { label: t('ui.cascadia_code'), value: "'Cascadia Code', 'JetBrains Mono', 'Fira Code', monospace" },
+  { label: t('ui.system_sans'), value: "Inter, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" },
+  { label: t('ui.system_serif'), value: "Georgia, 'Times New Roman', serif" },
+])
 
 const intervalLabel = computed(() => {
   const v = metrics.updateInterval
@@ -1471,7 +1451,7 @@ async function loadVersionInfo(): Promise<boolean> {
     }
     return true
   } catch (e: any) {
-    versionError.value = e.response?.data?.detail || 'Failed to load version status'
+    versionError.value = e.response?.data?.detail || t('ui.failed_to_load_version_status')
     return !isNetworkFailure(e)
   }
 }
@@ -1486,7 +1466,7 @@ async function checkForUpdates() {
   try {
     const { data } = await systemApi.checkUpdates()
     const expectedCheckId = data.check_id
-    versionSuccess.value = data.message || 'Checking for updates…'
+    versionSuccess.value = data.message || t('ui.checking_for_updates')
 
     let matchedRequest = false
     const deadline = Date.now() + 90_000
@@ -1513,17 +1493,17 @@ async function checkForUpdates() {
     const info = versionInfo.value
     if (!matchedRequest || info?.check_id !== expectedCheckId) {
       versionSuccess.value = ''
-      versionError.value = 'The updater did not acknowledge this check. No version result was assumed.'
+      versionError.value = t('ui.the_updater_did_not_acknowledge_this_check_no_version')
     } else if (info.check_state === 'failed' || info.status === 'check_failed') {
       versionSuccess.value = ''
-      versionError.value = info.error || 'Update check failed — GitHub was unreachable.'
+      versionError.value = info.error || t('ui.update_check_failed_github_was_unreachable')
     } else if (info.check_state !== 'succeeded') {
       versionSuccess.value = ''
-      versionError.value = 'The update check is still running. Its result will appear here when it finishes.'
+      versionError.value = t('ui.the_update_check_is_still_running_its_result_will')
     } else if (info.update_available) {
-      versionSuccess.value = 'Update available!'
+      versionSuccess.value = t('ui.update_available_2')
     } else {
-      versionSuccess.value = 'Already up to date.'
+      versionSuccess.value = t('ui.already_up_to_date')
     }
   } catch (e: any) {
     const detail = e.response?.data?.detail || e.response?.data?.message
@@ -1532,7 +1512,7 @@ async function checkForUpdates() {
       : e.message
         ? `Update check failed: ${e.message}`
         : null
-    versionError.value = detail || network || 'Failed to start update check'
+    versionError.value = detail || network || t('ui.failed_to_start_update_check')
   } finally {
     versionActionLoading.value = false
   }
@@ -1675,22 +1655,22 @@ async function pollInstallProgress(operationId: string) {
     matchedRequest = true
 
     if (info.restart_pending) {
-      versionSuccess.value = 'The new release is ready. The backend is restarting now.'
+      versionSuccess.value = t('ui.the_new_release_is_ready_the_backend_is_restarting')
       startRestartCountdown(60, operationId)
       return
     }
     if (info.operation_state === 'failed') {
       versionSuccess.value = ''
-      versionError.value = info.error || info.progress_label || 'Update failed.'
+      versionError.value = info.error || info.progress_label || t('ui.update_failed')
       installing.value = false
       return
     }
     if (info.operation_state === 'succeeded') {
       if (info.restart_performed) {
-        versionSuccess.value = 'Update installed. Reconnecting to the restarted panel…'
+        versionSuccess.value = t('ui.update_installed_reconnecting_to_the_restarted_panel')
         startRestartCountdown(60, operationId)
       } else {
-        versionSuccess.value = info.progress_label || 'Already up to date.'
+        versionSuccess.value = info.progress_label || t('ui.already_up_to_date')
         installing.value = false
         await loadVersionInfo()
       }
@@ -1706,7 +1686,7 @@ async function pollInstallProgress(operationId: string) {
     }
 
     versionSuccess.value = ''
-    versionError.value = 'The updater stopped without reporting a final result.'
+    versionError.value = t('ui.the_updater_stopped_without_reporting_a_final_result')
     installing.value = false
     return
   }
@@ -1714,8 +1694,8 @@ async function pollInstallProgress(operationId: string) {
   if (!restarting.value) {
     versionSuccess.value = ''
     versionError.value = matchedRequest
-      ? 'The update is still running after 20 minutes. Check the service logs below.'
-      : 'The updater did not acknowledge this installation request.'
+      ? t('ui.the_update_is_still_running_after_20_minutes_check')
+      : t('ui.the_updater_did_not_acknowledge_this_installation_request')
     installing.value = false
   }
 }
@@ -1729,9 +1709,9 @@ async function installUpdate() {
 
   const targetVersion = versionInfo.value.latest_version ?? 'the latest version'
   const confirmed = await dialog.confirm({
-    title: 'Install update',
-    message: `Install CarbonPanel ${targetVersion} now? Live server progress will remain visible, followed by an automatic reconnect.`,
-    confirmLabel: 'Install',
+    title: t('ui.install_update_2'),
+    message: t('ui.install_carbonpanel_targetversion_now_live_server_progress_will_remain', { targetVersion: targetVersion }),
+    confirmLabel: t('ui.install'),
   })
 
   if (!confirmed) return
@@ -1743,14 +1723,14 @@ async function installUpdate() {
 
   try {
     const { data } = await systemApi.installUpdate()
-    versionSuccess.value = data.message || 'Installing update…'
+    versionSuccess.value = data.message || t('ui.installing_update')
     await pollInstallProgress(data.operation_id)
   } catch (e: any) {
     const detail = e.response?.data?.detail || e.response?.data?.message
     const network = e.code === 'ECONNABORTED'
       ? 'Request timed out — backend may be unreachable'
       : e.message ? `Network error: ${e.message}` : null
-    versionError.value = detail || network || 'Failed to start update installation'
+    versionError.value = detail || network || t('ui.failed_to_start_update_installation')
     installing.value = false
   } finally {
     versionActionLoading.value = false
@@ -1790,7 +1770,7 @@ async function startSetup() {
       })
     }
   } catch (e: any) {
-    setupError.value = e.response?.data?.detail || 'Could not start 2FA setup'
+    setupError.value = e.response?.data?.detail || t('ui.could_not_start_2fa_setup')
   } finally {
     setupLoading.value = false
   }
@@ -1807,7 +1787,7 @@ async function handleEnable() {
     setupPassword.value = ''
     confirmCode.value = ''
   } catch (e: any) {
-    enableError.value = e.response?.data?.detail || 'Invalid code'
+    enableError.value = e.response?.data?.detail || t('ui.invalid_code')
     confirmCode.value = ''
   } finally {
     enableLoading.value = false
@@ -1824,7 +1804,7 @@ async function handleDisable() {
     disablePassword.value = ''
     disableCode.value = ''
   } catch (e: any) {
-    disableError.value = e.response?.data?.detail || 'Invalid code'
+    disableError.value = e.response?.data?.detail || t('ui.invalid_code')
     disableCode.value = ''
   } finally {
     disableLoading.value = false
@@ -1848,7 +1828,7 @@ async function loadPasskeys() {
     const { data } = await passkeysApi.list()
     passkeys.value = data
   } catch (e: any) {
-    passkeyError.value = e.response?.data?.detail || 'Could not load passkeys.'
+    passkeyError.value = e.response?.data?.detail || t('ui.could_not_load_passkeys')
   } finally {
     passkeysLoading.value = false
   }
@@ -1868,7 +1848,7 @@ async function registerPasskey() {
     )
     const credential = await createPasskey(data.public_key)
     await passkeysApi.registerComplete(data.challenge_id, credential, name)
-    passkeySuccess.value = 'Passkey added. You can now use it from the login screen.'
+    passkeySuccess.value = t('ui.passkey_added_you_can_now_use_it_from_the')
     passkeyName.value = 'This device'
     passkeyPassword.value = ''
     passkeyTotp.value = ''
@@ -1887,9 +1867,9 @@ async function registerPasskey() {
 async function deletePasskey(passkey: PasskeyCredential) {
   if (!passkeyPassword.value || passkeyBusy.value) return
   const confirmed = await dialog.confirm({
-    title: 'Remove passkey',
-    message: `Remove “${passkey.device_name}”? It will no longer sign in to ${passkey.rp_id}.`,
-    confirmLabel: 'Remove',
+    title: t('ui.remove_passkey'),
+    message: t('ui.remove_device_name_it_will_no_longer_sign_in', { device_name: passkey.device_name, rp_id: passkey.rp_id }),
+    confirmLabel: t('ui.remove'),
     variant: 'danger',
   })
   if (!confirmed) return
@@ -1905,10 +1885,10 @@ async function deletePasskey(passkey: PasskeyCredential) {
     )
     passkeyPassword.value = ''
     passkeyTotp.value = ''
-    passkeySuccess.value = 'Passkey removed.'
+    passkeySuccess.value = t('ui.passkey_removed')
     await loadPasskeys()
   } catch (e: any) {
-    passkeyError.value = e.response?.data?.detail || 'Could not remove passkey.'
+    passkeyError.value = e.response?.data?.detail || t('ui.could_not_remove_passkey')
   } finally {
     passkeyBusy.value = false
   }
@@ -1925,7 +1905,7 @@ async function handleChangeCreds() {
   credsError.value = ''
   credsSuccess.value = ''
   if (!credsForm.value.newUsername && !credsForm.value.newPassword) {
-    credsError.value = 'Enter a new username or password'
+    credsError.value = t('ui.enter_a_new_username_or_password')
     return
   }
   credsLoading.value = true
@@ -1936,10 +1916,10 @@ async function handleChangeCreds() {
       credsForm.value.newPassword || undefined,
     )
     await auth.loadUser()
-    credsSuccess.value = 'Changes saved successfully'
+    credsSuccess.value = t('ui.changes_saved_successfully')
     credsForm.value = { currentPassword: '', newUsername: '', newPassword: '' }
   } catch (e: any) {
-    credsError.value = e.response?.data?.detail || 'Failed to save changes'
+    credsError.value = e.response?.data?.detail || t('ui.failed_to_save_changes_2')
   } finally {
     credsLoading.value = false
   }
@@ -1974,25 +1954,25 @@ const webhookLoading = ref(false)
 const webhookError = ref('')
 const webhookSuccess = ref('')
 
-const notificationKinds: { value: NotificationKind; label: string }[] = [
+const notificationKinds = computed<{ value: NotificationKind; label: string }[]>(() => [
   { value: 'ntfy', label: 'ntfy' },
-  { value: 'email', label: 'Email' },
-  { value: 'webhook', label: 'Webhook' },
-]
-const smtpSecurityModes: { value: SmtpSecurity; label: string }[] = [
-  { value: 'starttls', label: 'STARTTLS' },
-  { value: 'ssl', label: 'SSL/TLS' },
-  { value: 'none', label: 'None (local)' },
-]
-const webhookEventOptions = [
-  { value: 'alert.cpu', label: 'CPU usage', short: 'CPU' },
-  { value: 'alert.ram', label: 'RAM usage', short: 'RAM' },
-  { value: 'alert.disk', label: 'Disk usage', short: 'Disk' },
-  { value: 'alert.gpu', label: 'GPU utilization', short: 'GPU' },
-  { value: 'alert.gpu_temperature', label: 'GPU temperature', short: 'Temp' },
-  { value: 'alert.network_rx', label: 'Network receive', short: 'RX' },
-  { value: 'alert.network_tx', label: 'Network transmit', short: 'TX' },
-]
+  { value: 'email', label: t('ui.email') },
+  { value: 'webhook', label: t('ui.webhook') },
+])
+const smtpSecurityModes = computed<{ value: SmtpSecurity; label: string }[]>(() => [
+  { value: 'starttls', label: t('ui.starttls') },
+  { value: 'ssl', label: t('ui.ssl_tls') },
+  { value: 'none', label: t('ui.none_local') },
+])
+const webhookEventOptions = computed(() => [
+  { value: 'alert.cpu', label: t('ui.cpu_usage'), short: 'CPU' },
+  { value: 'alert.ram', label: t('ui.ram_usage'), short: 'RAM' },
+  { value: 'alert.disk', label: t('ui.disk_usage'), short: 'Disk' },
+  { value: 'alert.gpu', label: t('ui.gpu_utilization'), short: 'GPU' },
+  { value: 'alert.gpu_temperature', label: t('ui.gpu_temperature'), short: 'Temp' },
+  { value: 'alert.network_rx', label: t('ui.network_receive'), short: 'RX' },
+  { value: 'alert.network_tx', label: t('ui.network_transmit'), short: 'TX' },
+])
 
 const smtpCredentialsMismatch = computed(() =>
   Boolean(newSmtpUsername.value.trim()) !== Boolean(newSmtpPassword.value),
@@ -2014,7 +1994,7 @@ const canAddNotification = computed(() => {
 
 function channelKindLabel(kind: NotificationKind) {
   if (kind === 'ntfy') return 'ntfy'
-  return kind === 'email' ? 'Email' : 'Webhook'
+  return kind === 'email' ? t('ui.email') : t('ui.webhook')
 }
 
 function channelTarget(channel: WebhookResponse) {
@@ -2134,7 +2114,7 @@ async function toggleWebhookEvent(wh: WebhookResponse, event: string) {
     ? wh.events.filter((value) => value !== event)
     : [...wh.events, event]
   if (!events.length) {
-    webhookError.value = 'Each notification channel must subscribe to at least one event.'
+    webhookError.value = t('ui.each_notification_channel_must_subscribe_to_at_least_one')
     return
   }
   try {
@@ -2189,7 +2169,7 @@ async function revokeDevice(id: string) {
     await devicesApi.revoke(id)
     devices.value = devices.value.filter(d => d.id !== id)
   } catch (e: any) {
-    devicesError.value = e.response?.data?.detail || 'Failed to revoke session.'
+    devicesError.value = e.response?.data?.detail || t('ui.failed_to_revoke_session')
   }
 }
 
@@ -2218,7 +2198,7 @@ const allEndpoints = computed<PairingEndpoint[]>(() => {
   const seen = new Set(discoveredEndpoints.value.map(e => e.url))
   const extras = extraEndpoints.value
     .filter(u => !seen.has(u))
-    .map(u => ({ url: u, kind: 'custom' as const, label: 'Configured manually' }))
+    .map(u => ({ url: u, kind: 'custom' as const, label: t('ui.configured_manually') }))
   return [...extras, ...discoveredEndpoints.value]
 })
 
@@ -2272,7 +2252,7 @@ async function addEndpoint() {
     if (!selectedEndpoints.value.includes(url)) selectedEndpoints.value.push(url)
     newEndpoint.value = ''
   } catch (e: any) {
-    endpointError.value = e.response?.data?.detail || 'Could not save that address.'
+    endpointError.value = e.response?.data?.detail || t('ui.could_not_save_that_address')
   }
 }
 
@@ -2317,7 +2297,7 @@ async function startPairing() {
       } catch { /* keep polling */ }
     }, 2000)
   } catch (e: any) {
-    endpointError.value = e.response?.data?.detail || 'Could not start pairing.'
+    endpointError.value = e.response?.data?.detail || t('ui.could_not_start_pairing')
   } finally {
     pairingBusy.value = false
   }
@@ -2353,7 +2333,7 @@ async function loadProxy() {
     // to "no proxy configured," which is exactly backwards for a feature
     // whose entire point is "make requests work when the network is
     // unreliable." Surface it instead of quietly showing the default.
-    proxyError.value = e.response?.data?.detail || 'Failed to load proxy settings.'
+    proxyError.value = e.response?.data?.detail || t('ui.failed_to_load_proxy_settings')
   }
 }
 
@@ -2363,9 +2343,9 @@ async function saveProxy() {
   proxySuccess.value = ''
   try {
     await proxyApi.update(proxy.value)
-    proxySuccess.value = 'Proxy settings saved.'
+    proxySuccess.value = t('ui.proxy_settings_saved')
   } catch (e: any) {
-    proxyError.value = e.response?.data?.detail || 'Failed to save proxy settings.'
+    proxyError.value = e.response?.data?.detail || t('ui.failed_to_save_proxy_settings')
   } finally {
     proxySaving.value = false
   }
@@ -2401,7 +2381,7 @@ async function testProxy() {
       proxyError.value = data.message
     }
   } catch (e: any) {
-    proxyError.value = e.response?.data?.detail || 'Test failed.'
+    proxyError.value = e.response?.data?.detail || t('ui.test_failed')
   } finally {
     proxyTesting.value = false
   }
@@ -2449,7 +2429,7 @@ onMounted(async () => {
 .settings-search button { flex-shrink: 0; }
 .settings-workspace { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; align-items: start; }
 .settings-nav { position: sticky; top: 0; display: flex; flex-direction: column; gap: 6px; }
-.category-button { background: transparent; border: 1px solid transparent; border-radius: var(--radius); font-family: var(--font); cursor: pointer; text-align: left; padding: 14px; display: flex; flex-direction: column; gap: 7px; border-color: transparent; }
+.category-button { background: transparent; border: 1px solid transparent; border-radius: var(--radius); font-family: var(--font); cursor: pointer; text-align: start; padding: 14px; display: flex; flex-direction: column; gap: 7px; border-color: transparent; }
 .category-button strong { font-size: 12px; color: var(--fg); }
 .category-button span { font-size: 10px; color: var(--fg-muted); line-height: 1.6; }
 .category-button[aria-pressed="true"] { background: var(--accent-dim); border-color: var(--accent-border); }
@@ -2552,6 +2532,8 @@ onMounted(async () => {
   border-radius: var(--radius-sm);
   outline: none;
 }
+
+.language-select { max-width: 20rem; }
 
 .style-select:focus {
   border-color: var(--accent);

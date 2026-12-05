@@ -2,18 +2,18 @@
   <div class="disks-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">Disk Management</h1>
+        <h1 class="page-title">{{ t('ui.disk_management') }}</h1>
         <p class="page-subtitle">
-          {{ filteredDisks.length }} partition{{ filteredDisks.length !== 1 ? 's' : '' }} shown
-          <span v-if="activeTab === 'all'" class="virtual-hint">· includes virtual/loop</span>
+          {{ t('ui.count_partition', { count: filteredDisks.length }) }}
+          <span v-if="activeTab === 'all'" class="virtual-hint">{{ t('ui.includes_virtual_loop') }}</span>
         </p>
       </div>
       <div class="header-actions">
         <button class="refresh-btn" :disabled="smartBusy" @click="runSmartScan">
-          {{ smartBusy ? 'Scanning...' : 'Scan SMART' }}
+          {{ smartBusy ? t('ui.scanning') : t('ui.scan_smart') }}
         </button>
         <button class="refresh-btn" :disabled="loading" @click="load">
-          {{ loading ? 'Refreshing...' : 'Refresh' }}
+          {{ loading ? t('common.refreshing') : t('common.refresh') }}
         </button>
       </div>
     </div>
@@ -33,9 +33,9 @@
       </button>
     </div>
 
-    <div v-if="loading" class="state-msg">Loading...</div>
+    <div v-if="loading" class="state-msg">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
-    <div v-else-if="filteredDisks.length === 0" class="state-msg muted">No disks in this filter</div>
+    <div v-else-if="filteredDisks.length === 0" class="state-msg muted">{{ t('ui.no_disks_in_this_filter') }}</div>
 
     <div v-else class="disk-list">
       <div
@@ -61,7 +61,7 @@
             <div class="disk-meta">
               <span class="meta-badge">{{ disk.fstype }}</span>
               <span :class="['meta-badge', `badge-bus-${disk.bus_type}`]">{{ disk.bus_type }}</span>
-              <span v-if="disk.is_removable" class="meta-badge badge-removable">removable</span>
+              <span v-if="disk.is_removable" class="meta-badge badge-removable">{{ t('ui.removable') }}</span>
               <span
                 v-if="disk.smart"
                 :class="['meta-badge', smartHealthClass(disk.smart.health)]"
@@ -72,9 +72,9 @@
               <span
                 v-if="disk.smart?.health_percentage != null"
                 :class="['meta-badge', smartScoreClass(disk.smart.health_percentage, disk.smart.health_assessment)]"
-                title="Estimated health; expand for calculation details"
+                :title="t('ui.estimated_health_expand_for_calculation_details')"
               >
-                {{ fmtHealth(disk.smart.health_percentage) }}% health
+                {{ fmtHealth(disk.smart.health_percentage) }}{{ t('ui.health') }}
               </span>
               <span v-if="disk.smart?.temperature_c != null" class="meta-badge badge-temp">
                 {{ disk.smart.temperature_c }}°C
@@ -83,7 +83,7 @@
             <div class="disk-mount-row">
               <span class="disk-mount">→ {{ disk.mountpoint }}</span>
               <span v-if="disk.extra_mounts.length" class="extra-mounts">
-                +{{ disk.extra_mounts.length }} more
+                +{{ t('ui.count_more', { count: disk.extra_mounts.length }) }}
               </span>
             </div>
           </div>
@@ -107,11 +107,11 @@
             <div class="io-row">
               <span class="io-item io-read">
                 <span class="io-arrow">↑</span>
-                <span>{{ metricsRead(disk.device).toFixed(2) }} MB/s</span>
+                <span>{{ metricsRead(disk.device).toFixed(2) }} {{ t('ui.mb_s') }}</span>
               </span>
               <span class="io-item io-write">
                 <span class="io-arrow">↓</span>
-                <span>{{ metricsWrite(disk.device).toFixed(2) }} MB/s</span>
+                <span>{{ metricsWrite(disk.device).toFixed(2) }} {{ t('ui.mb_s') }}</span>
               </span>
             </div>
           </div>
@@ -124,7 +124,7 @@
 
             <!-- SMART info -->
             <div v-if="disk.smart" class="smart-panel">
-              <div class="panel-label">SMART health details</div>
+              <div class="panel-label">{{ t('ui.smart_health_details') }}</div>
               <div v-if="disk.smart.error" class="smart-error">
                 {{ disk.smart.error }}
               </div>
@@ -132,88 +132,88 @@
                 <div class="health-summary">
                   <div :class="['health-score', smartScoreClass(disk.smart.health_percentage, disk.smart.health_assessment)]">
                     <strong>{{ fmtHealth(disk.smart.health_percentage) }}<small v-if="disk.smart.health_percentage != null">%</small></strong>
-                    <span>health</span>
+                    <span>{{ t('ui.health_2') }}</span>
                   </div>
                   <div class="health-copy">
                     <div class="health-heading">{{ disk.smart.health_assessment }}</div>
                     <p>{{ disk.smart.health_basis }}</p>
-                    <p class="health-disclaimer">SMART percentages are estimates, not a guarantee against failure. Keep backups even when health is high.</p>
+                    <p class="health-disclaimer">{{ t('ui.smart_percentages_are_estimates_not_a_guarantee_against_failure') }}</p>
                   </div>
                 </div>
 
-                <div class="smart-section-title">Drive identity & lifetime</div>
+                <div class="smart-section-title">{{ t('ui.drive_identity_lifetime') }}</div>
                 <div class="smart-grid">
                   <div class="smart-item">
-                    <span class="si-label">type</span>
+                    <span class="si-label">{{ t('ui.type') }}</span>
                     <span class="si-val">{{ disk.smart.drive_type.toUpperCase() }}</span>
                   </div>
                   <div class="smart-item">
-                    <span class="si-label">model</span>
+                    <span class="si-label">{{ t('ui.model') }}</span>
                     <span class="si-val">{{ disk.smart.model || '—' }}</span>
                   </div>
                   <div v-if="disk.smart.capacity_bytes != null" class="smart-item">
-                    <span class="si-label">capacity</span>
+                    <span class="si-label">{{ t('ui.capacity') }}</span>
                     <span class="si-val">{{ fmtBytes(disk.smart.capacity_bytes) }}</span>
                   </div>
                   <div class="smart-item">
-                    <span class="si-label">serial</span>
+                    <span class="si-label">{{ t('ui.serial') }}</span>
                     <span class="si-val mono">{{ disk.smart.serial || '—' }}</span>
                   </div>
                   <div class="smart-item">
-                    <span class="si-label">firmware</span>
+                    <span class="si-label">{{ t('ui.firmware') }}</span>
                     <span class="si-val mono">{{ disk.smart.firmware || '—' }}</span>
                   </div>
                   <div class="smart-item">
-                    <span class="si-label">SMART overall status</span>
+                    <span class="si-label">{{ t('ui.smart_overall_status') }}</span>
                     <span :class="['si-val', 'si-health', smartHealthClass(disk.smart.health)]">
                       {{ disk.smart.health }}
                     </span>
                   </div>
                   <div v-if="disk.smart.drive_type !== 'nvme' && disk.smart.temperature_c != null" class="smart-item">
-                    <span class="si-label">temperature</span>
+                    <span class="si-label">{{ t('ui.temperature') }}</span>
                     <span class="si-val">{{ disk.smart.temperature_c }}°C</span>
                   </div>
                   <div v-if="disk.smart.power_on_hours != null" class="smart-item">
-                    <span class="si-label">power-on time</span>
+                    <span class="si-label">{{ t('ui.power_on_time') }}</span>
                     <span class="si-val">{{ fmtHours(disk.smart.power_on_hours) }}</span>
                   </div>
                   <div v-if="disk.smart.power_cycle_count != null" class="smart-item">
-                    <span class="si-label">power cycles</span>
+                    <span class="si-label">{{ t('ui.power_cycles') }}</span>
                     <span class="si-val">{{ disk.smart.power_cycle_count.toLocaleString() }}</span>
                   </div>
                   <div v-if="disk.smart.start_stop_count != null" class="smart-item">
-                    <span class="si-label">start / stop count</span>
+                    <span class="si-label">{{ t('ui.start_stop_count') }}</span>
                     <span class="si-val">{{ disk.smart.start_stop_count.toLocaleString() }}</span>
                   </div>
                   <div v-if="disk.smart.load_cycle_count != null" class="smart-item">
-                    <span class="si-label">head load cycles</span>
+                    <span class="si-label">{{ t('ui.head_load_cycles') }}</span>
                     <span class="si-val">{{ disk.smart.load_cycle_count.toLocaleString() }}</span>
                   </div>
                 </div>
 
                 <template v-if="disk.smart.drive_type === 'hdd' || (disk.smart.drive_type !== 'nvme' && hasSectorData(disk.smart))">
-                  <div class="smart-section-title">Bad-sector indicators</div>
+                  <div class="smart-section-title">{{ t('ui.bad_sector_indicators') }}</div>
                   <div class="smart-grid">
                     <div class="smart-item">
-                      <span class="si-label">reallocated bad sectors</span>
+                      <span class="si-label">{{ t('ui.reallocated_bad_sectors') }}</span>
                       <span :class="['si-val', smartCounterClass(disk.smart, disk.smart.reallocated_sectors)]">
                         {{ fmtCount(disk.smart.reallocated_sectors) }}
                       </span>
                     </div>
                     <div class="smart-item">
-                      <span class="si-label">pending bad sectors</span>
+                      <span class="si-label">{{ t('ui.pending_bad_sectors') }}</span>
                       <span :class="['si-val', smartCounterClass(disk.smart, disk.smart.pending_sectors)]">
                         {{ fmtCount(disk.smart.pending_sectors) }}
                       </span>
                     </div>
                     <div class="smart-item">
-                      <span class="si-label">offline uncorrectable</span>
+                      <span class="si-label">{{ t('ui.offline_uncorrectable') }}</span>
                       <span :class="['si-val', smartCounterClass(disk.smart, disk.smart.uncorrectable_errors)]">
                         {{ fmtCount(disk.smart.uncorrectable_errors) }}
                       </span>
                     </div>
                     <div v-if="disk.smart.reported_uncorrectable_errors != null" class="smart-item">
-                      <span class="si-label">reported uncorrectable</span>
+                      <span class="si-label">{{ t('ui.reported_uncorrectable') }}</span>
                       <span :class="['si-val', smartCounterClass(disk.smart, disk.smart.reported_uncorrectable_errors)]">
                         {{ disk.smart.reported_uncorrectable_errors.toLocaleString() }}
                       </span>
@@ -222,71 +222,71 @@
                 </template>
 
                 <template v-if="disk.smart.drive_type === 'nvme'">
-                  <div class="smart-section-title">NVMe endurance & reliability</div>
+                  <div class="smart-section-title">{{ t('ui.nvme_endurance_reliability') }}</div>
                   <div class="smart-grid">
                     <div class="smart-item">
-                      <span class="si-label">critical warning</span>
+                      <span class="si-label">{{ t('ui.critical_warning') }}</span>
                       <span :class="['si-val', (disk.smart.critical_warning ?? 0) > 0 ? 'text-danger' : '']">
                         {{ fmtCriticalWarning(disk.smart.critical_warning) }}
                       </span>
                     </div>
                     <div v-if="disk.smart.health_percentage != null" class="smart-item">
-                      <span class="si-label">estimated health</span>
+                      <span class="si-label">{{ t('ui.estimated_health') }}</span>
                       <span class="si-val">{{ fmtHealth(disk.smart.health_percentage) }}%</span>
                     </div>
                     <div v-if="disk.smart.rated_endurance_tbw != null" class="smart-item">
-                      <span class="si-label">rated endurance</span>
+                      <span class="si-label">{{ t('ui.rated_endurance') }}</span>
                       <span class="si-val">{{ fmtTbw(disk.smart.rated_endurance_tbw) }} TBW</span>
                     </div>
                     <div v-if="disk.smart.data_written_bytes != null" class="smart-item">
-                      <span class="si-label">lifetime written</span>
+                      <span class="si-label">{{ t('ui.lifetime_written') }}</span>
                       <span class="si-val">{{ fmtBytes(disk.smart.data_written_bytes) }}</span>
                     </div>
                     <div v-if="disk.smart.tbw_used_percent != null" class="smart-item">
-                      <span class="si-label">calculated endurance used</span>
+                      <span class="si-label">{{ t('ui.calculated_endurance_used') }}</span>
                       <span class="si-val">{{ fmtPercent(disk.smart.tbw_used_percent, 2) }}%</span>
                     </div>
                     <div v-if="disk.smart.wear_percentage_used != null" class="smart-item">
-                      <span class="si-label">NVMe reported used</span>
+                      <span class="si-label">{{ t('ui.nvme_reported_used') }}</span>
                       <span class="si-val">{{ disk.smart.wear_percentage_used }}%</span>
                     </div>
                     <div v-if="disk.smart.available_spare_percent != null" class="smart-item">
-                      <span class="si-label">available spare</span>
+                      <span class="si-label">{{ t('ui.available_spare') }}</span>
                       <span class="si-val">{{ disk.smart.available_spare_percent }}%</span>
                     </div>
                     <div v-if="disk.smart.available_spare_threshold != null" class="smart-item">
-                      <span class="si-label">spare threshold</span>
+                      <span class="si-label">{{ t('ui.spare_threshold') }}</span>
                       <span class="si-val">{{ disk.smart.available_spare_threshold }}%</span>
                     </div>
                     <div v-if="disk.smart.media_errors != null" class="smart-item">
-                      <span class="si-label">media & data integrity errors</span>
+                      <span class="si-label">{{ t('ui.media_data_integrity_errors') }}</span>
                       <span :class="['si-val', smartCounterClass(disk.smart, disk.smart.media_errors)]">
                         {{ disk.smart.media_errors.toLocaleString() }}
                       </span>
                     </div>
                     <div v-if="disk.smart.error_log_entries != null" class="smart-item">
-                      <span class="si-label">error information log entries</span>
+                      <span class="si-label">{{ t('ui.error_information_log_entries') }}</span>
                       <span :class="['si-val', disk.smart.error_log_entries > 0 ? 'text-warning' : '']">
                         {{ disk.smart.error_log_entries.toLocaleString() }}
                       </span>
                     </div>
                     <div v-if="disk.smart.unsafe_shutdowns != null" class="smart-item">
-                      <span class="si-label">unsafe shutdowns</span>
+                      <span class="si-label">{{ t('ui.unsafe_shutdowns') }}</span>
                       <span class="si-val">{{ disk.smart.unsafe_shutdowns.toLocaleString() }}</span>
                     </div>
                     <div v-if="disk.smart.data_read_bytes != null" class="smart-item">
-                      <span class="si-label">lifetime reads</span>
+                      <span class="si-label">{{ t('ui.lifetime_reads') }}</span>
                       <span class="si-val">{{ fmtBytes(disk.smart.data_read_bytes) }}</span>
                     </div>
                     <div v-if="disk.smart.temperature_c != null" class="smart-item">
-                      <span class="si-label">composite temperature</span>
+                      <span class="si-label">{{ t('ui.composite_temperature') }}</span>
                       <span class="si-val">{{ disk.smart.temperature_c }}°C</span>
                     </div>
                     <div
                       v-if="disk.smart.temperature_sensors_c?.length && disk.smart.highest_temperature_c != null"
                       class="smart-item"
                     >
-                      <span class="si-label">highest sensor</span>
+                      <span class="si-label">{{ t('ui.highest_sensor') }}</span>
                       <span class="si-val">{{ disk.smart.highest_temperature_c }}°C</span>
                     </div>
                     <template
@@ -294,7 +294,7 @@
                       :key="'nvme-temperature-' + index"
                     >
                       <div v-if="temperature != null" class="smart-item">
-                        <span class="si-label">temperature sensor {{ index + 1 }}</span>
+                        <span class="si-label">{{ t('ui.temperature_sensor') }} {{ index + 1 }}</span>
                         <span class="si-val">{{ temperature }}°C</span>
                       </div>
                     </template>
@@ -305,22 +305,22 @@
                 </template>
 
                 <template v-else-if="disk.smart.drive_type === 'ssd'">
-                  <div class="smart-section-title">SSD endurance</div>
+                  <div class="smart-section-title">{{ t('ui.ssd_endurance') }}</div>
                   <div class="smart-grid">
                     <div v-if="disk.smart.health_percentage != null" class="smart-item">
-                      <span class="si-label">estimated health</span>
+                      <span class="si-label">{{ t('ui.estimated_health') }}</span>
                       <span class="si-val">{{ fmtHealth(disk.smart.health_percentage) }}%</span>
                     </div>
                     <div v-if="disk.smart.wear_percentage_used != null" class="smart-item">
-                      <span class="si-label">device-reported endurance used</span>
+                      <span class="si-label">{{ t('ui.device_reported_endurance_used') }}</span>
                       <span class="si-val">{{ disk.smart.wear_percentage_used }}%</span>
                     </div>
                     <div v-if="disk.smart.data_read_bytes != null" class="smart-item">
-                      <span class="si-label">lifetime reads</span>
+                      <span class="si-label">{{ t('ui.lifetime_reads') }}</span>
                       <span class="si-val">{{ fmtBytes(disk.smart.data_read_bytes) }}</span>
                     </div>
                     <div v-if="disk.smart.data_written_bytes != null" class="smart-item">
-                      <span class="si-label">lifetime writes</span>
+                      <span class="si-label">{{ t('ui.lifetime_writes') }}</span>
                       <span class="si-val">{{ fmtBytes(disk.smart.data_written_bytes) }}</span>
                     </div>
                   </div>
@@ -329,19 +329,19 @@
                 <div
                   v-if="disk.smart.command_timeouts != null || disk.smart.crc_errors != null"
                   class="smart-section-title"
-                >Interface reliability</div>
+                >{{ t('ui.interface_reliability') }}</div>
                 <div
                   v-if="disk.smart.command_timeouts != null || disk.smart.crc_errors != null"
                   class="smart-grid"
                 >
                   <div v-if="disk.smart.command_timeouts != null" class="smart-item">
-                    <span class="si-label">command timeouts</span>
+                    <span class="si-label">{{ t('ui.command_timeouts') }}</span>
                     <span :class="['si-val', disk.smart.command_timeouts > 0 ? 'text-warning' : '']">
                       {{ disk.smart.command_timeouts.toLocaleString() }}
                     </span>
                   </div>
                   <div v-if="disk.smart.crc_errors != null" class="smart-item">
-                    <span class="si-label">interface CRC errors</span>
+                    <span class="si-label">{{ t('ui.interface_crc_errors') }}</span>
                     <span :class="['si-val', disk.smart.crc_errors > 0 ? 'text-warning' : '']">
                       {{ disk.smart.crc_errors.toLocaleString() }}
                     </span>
@@ -351,17 +351,17 @@
                 <ul v-if="disk.smart.health_notes?.length" class="health-notes">
                   <li v-for="note in disk.smart.health_notes" :key="note">{{ note }}</li>
                 </ul>
-                <div class="last-scan">Last SMART scan: {{ fmtChecked(disk.smart.last_checked) }}</div>
+                <div class="last-scan">{{ t('ui.last_smart_scan') }} {{ fmtChecked(disk.smart.last_checked) }}</div>
               </template>
             </div>
             <div v-else class="smart-panel smart-unavailable">
               <div class="panel-label">SMART</div>
-              <span class="smart-na">Not yet scanned — click "Scan SMART" above</span>
+              <span class="smart-na">{{ t('ui.not_yet_scanned_click_scan_smart_above') }}</span>
             </div>
 
             <!-- Extra mounts -->
             <div v-if="disk.extra_mounts.length" class="mounts-panel">
-              <div class="panel-label">Also mounted at</div>
+              <div class="panel-label">{{ t('ui.also_mounted_at') }}</div>
               <div class="mount-list">
                 <span v-for="m in disk.extra_mounts" :key="m" class="mount-entry">{{ m }}</span>
               </div>
@@ -369,22 +369,22 @@
 
             <!-- Actions -->
             <div class="actions-panel">
-              <div class="panel-label">Actions</div>
+              <div class="panel-label">{{ t('ui.actions') }}</div>
               <div class="action-row">
                 <button
                   v-if="disk.can_unmount"
                   class="action-btn"
                   :disabled="actionBusy === diskKey(disk)"
                   @click="confirmUnmount(disk)"
-                >Unmount</button>
-                <span v-else class="action-locked" :title="`${disk.bus_type.toUpperCase()} drives cannot be unmounted`">
-                  Unmount unavailable
+                >{{ t('ui.unmount') }}</button>
+                <span v-else class="action-locked" :title="t('ui.value_drives_cannot_be_unmounted', { value: disk.bus_type.toUpperCase() })">
+                  {{ t('ui.unmount_unavailable') }}
                 </span>
                 <button
                   class="action-btn"
                   :disabled="actionBusy === diskKey(disk)"
                   @click="runCheck(disk)"
-                >Check filesystem</button>
+                >{{ t('ui.check_filesystem') }}</button>
               </div>
               <div v-if="actionOutput[diskKey(disk)]" class="action-output" :class="{ 'output-error': actionError[diskKey(disk)] }">
                 <pre>{{ actionOutput[diskKey(disk)] }}</pre>
@@ -408,6 +408,10 @@ import { useDialogStore } from '@/stores/dialog'
 import type { DiskInfo } from '@/api/index'
 import NasMonitor from '@/components/NasMonitor.vue'
 import BrandIcon from '@/components/ui/BrandIcon.vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const metricsStore = useMetricsStore()
 const display = useDisplayPrefsStore()
@@ -424,9 +428,9 @@ const actionError = ref<Record<string, boolean>>({})
 const smartBusy = ref(false)
 
 const tabs = [
-  { key: 'physical' as const, label: 'Physical' },
-  { key: 'all' as const, label: 'All' },
-  { key: 'removable' as const, label: 'Removable' },
+  { key: 'physical' as const, label: t('ui.physical') },
+  { key: 'all' as const, label: t('ui.all_2') },
+  { key: 'removable' as const, label: t('ui.removable_2') },
 ]
 
 function diskKey(d: DiskInfo) {
@@ -453,7 +457,7 @@ async function load() {
     const { data } = await disksApi.list()
     disks.value = data
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load disks'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_disks')
   } finally {
     loading.value = false
   }
@@ -580,9 +584,9 @@ function metricsWrite(device: string): number {
 
 async function confirmUnmount(disk: DiskInfo) {
   const confirmed = await dialog.confirm({
-    title: 'Unmount Disk',
-    message: `Unmount ${disk.mountpoint}? Any running processes using this disk will lose access.`,
-    confirmLabel: 'Unmount',
+    title: t('ui.unmount_disk'),
+    message: t('ui.unmount_mountpoint_any_running_processes_using_this_disk_will', { mountpoint: disk.mountpoint }),
+    confirmLabel: t('ui.unmount'),
     variant: 'danger',
   })
   if (confirmed) await doUnmount(disk)
@@ -599,7 +603,7 @@ async function doUnmount(disk: DiskInfo) {
     actionError.value[k] = !data.success
     await load()
   } catch (e: any) {
-    actionOutput.value[k] = e.response?.data?.detail || 'Unmount failed'
+    actionOutput.value[k] = e.response?.data?.detail || t('ui.unmount_failed')
     actionError.value[k] = true
   } finally {
     actionBusy.value = null
@@ -609,14 +613,14 @@ async function doUnmount(disk: DiskInfo) {
 async function runCheck(disk: DiskInfo) {
   const k = diskKey(disk)
   actionBusy.value = k
-  actionOutput.value[k] = 'Running fsck...'
+  actionOutput.value[k] = t('ui.running_fsck')
   actionError.value[k] = false
   try {
     const { data } = await disksApi.check(disk.mountpoint)
     actionOutput.value[k] = data.output
     actionError.value[k] = !data.success
   } catch (e: any) {
-    actionOutput.value[k] = e.response?.data?.detail || 'Check failed'
+    actionOutput.value[k] = e.response?.data?.detail || t('ui.check_failed')
     actionError.value[k] = true
   } finally {
     actionBusy.value = null

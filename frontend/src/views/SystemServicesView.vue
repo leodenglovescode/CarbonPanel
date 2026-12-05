@@ -2,10 +2,9 @@
   <div class="services-page">
     <div class="page-header">
       <div>
-        <h1 class="page-title">System Services</h1>
+        <h1 class="page-title">{{ t('nav.systemServices') }}</h1>
         <p class="page-subtitle">
-          Click stars to pin services. If you have starred services, the page opens on that tab by
-          default.
+          {{ t('ui.click_stars_to_pin_services_if_you_have_starred') }}
         </p>
       </div>
       <div class="header-actions">
@@ -16,7 +15,7 @@
             :disabled="loading"
             @click="startReorder"
           >
-            Reorder
+            {{ t('ui.reorder') }}
           </button>
           <template v-else>
             <button
@@ -24,14 +23,14 @@
               :disabled="loading || reorderBusy"
               @click="saveReorder"
             >
-              {{ reorderBusy ? 'Saving...' : 'Save order' }}
+              {{ reorderBusy ? t('ui.saving') : t('ui.save_order') }}
             </button>
             <button
               class="refresh-btn"
               :disabled="loading || reorderBusy"
               @click="cancelReorder"
             >
-              Cancel
+              {{ t('common.cancel') }}
             </button>
           </template>
         </template>
@@ -40,7 +39,7 @@
           :disabled="loading || reorderBusy || reorderMode"
           @click="loadServices()"
         >
-          {{ loading ? 'Refreshing...' : 'Refresh' }}
+          {{ loading ? t('common.refreshing') : t('common.refresh') }}
         </button>
       </div>
     </div>
@@ -57,7 +56,7 @@
       </button>
     </div>
 
-    <div v-if="loading" class="state-msg">Loading...</div>
+    <div v-if="loading" class="state-msg">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
     <div v-else-if="services.length === 0" class="state-msg muted">
       {{ emptyStateMessage() }}
@@ -87,7 +86,7 @@
                 class="star-btn"
                 :class="{ starred: svc.starred }"
                 :disabled="starBusyName === svc.service_name || reorderBusy || reorderMode"
-                :title="svc.starred ? 'Remove star' : 'Add star'"
+                :title="svc.starred ? t('ui.remove_star') : t('ui.add_star')"
                 @click="toggleStar(svc)"
               >
                 {{ svc.starred ? '★' : '☆' }}
@@ -104,36 +103,36 @@
 
         <div class="meta-grid">
           <div class="meta-item">
-            <span class="meta-label">active</span>
+            <span class="meta-label">{{ t('ui.active_2') }}</span>
             <span class="meta-value">{{ svc.active_state }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">substate</span>
+            <span class="meta-label">{{ t('ui.substate') }}</span>
             <span class="meta-value">{{ svc.sub_state }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">load</span>
+            <span class="meta-label">{{ t('ui.load_2') }}</span>
             <span class="meta-value">{{ svc.load_state }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">unit file</span>
+            <span class="meta-label">{{ t('ui.unit_file') }}</span>
             <span class="meta-value">{{ svc.unit_file_state }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">pid</span>
+            <span class="meta-label">{{ t('ui.pid') }}</span>
             <span class="meta-value">{{ svc.pid ?? '-' }}</span>
           </div>
           <div class="meta-item">
-            <span class="meta-label">autostart</span>
-            <span class="meta-value">{{ svc.autostart_enabled ? 'Enabled' : 'Disabled' }}</span>
+            <span class="meta-label">{{ t('ui.autostart') }}</span>
+            <span class="meta-value">{{ svc.autostart_enabled ? t('common.enabled') : t('common.disabled') }}</span>
           </div>
         </div>
 
-        <div v-if="svc.uptime" class="uptime">Since {{ svc.uptime }}</div>
+        <div v-if="svc.uptime" class="uptime">{{ t('ui.since') }} {{ svc.uptime }}</div>
 
         <div v-if="activeTab === 'starred' && reorderMode" class="reorder-row">
           <span class="drag-indicator" aria-hidden="true">||</span>
-          <span class="reorder-hint">Drag card to reorder</span>
+          <span class="reorder-hint">{{ t('ui.drag_card_to_reorder') }}</span>
         </div>
 
         <div class="actions-row">
@@ -150,7 +149,7 @@
             "
             @click="confirmAction(svc.service_name, act)"
           >
-            {{ busyKey === `${svc.service_name}:${act}` ? '...' : act }}
+            {{ busyKey === `${svc.service_name}:${act}` ? '...' : t(`docker.${act}`) }}
           </button>
         </div>
 
@@ -168,7 +167,7 @@
               "
               @change="toggleAutostart(svc.service_name, ($event.target as HTMLInputElement).checked)"
             />
-            <span>Start on boot</span>
+            <span>{{ t('ui.start_on_boot') }}</span>
           </label>
         </div>
 
@@ -185,6 +184,10 @@ import { onMounted, ref } from 'vue'
 import { sitesApi } from '@/api'
 import { useDialogStore } from '@/stores/dialog'
 import type { SiteAction, SystemServiceResponse } from '@/types/sites'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const AUTOSTART_READONLY_STATES = new Set([
   'alias',
@@ -199,10 +202,10 @@ const AUTOSTART_READONLY_STATES = new Set([
 type ServiceTab = 'starred' | 'managed' | 'timers' | 'all'
 
 const tabs: { key: ServiceTab; label: string }[] = [
-  { key: 'starred', label: 'Starred' },
-  { key: 'managed', label: 'Admin / User Created' },
-  { key: 'timers', label: 'System Timers' },
-  { key: 'all', label: 'All System Services' },
+  { key: 'starred', label: t('ui.starred') },
+  { key: 'managed', label: t('ui.admin_user_created') },
+  { key: 'timers', label: t('ui.system_timers') },
+  { key: 'all', label: t('ui.all_system_services') },
 ]
 
 const activeTab = ref<ServiceTab>('starred')
@@ -242,7 +245,7 @@ async function loadServices(tab: ServiceTab = activeTab.value) {
     )
     services.value = filterServicesForTab(res.data, tab)
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to load system services'
+    error.value = e.response?.data?.detail || t('ui.failed_to_load_system_services')
   } finally {
     loading.value = false
   }
@@ -344,7 +347,7 @@ async function saveReorder() {
     reorderMode.value = false
     await loadServices('starred')
   } catch (e: any) {
-    error.value = e.response?.data?.detail || 'Failed to reorder starred services'
+    error.value = e.response?.data?.detail || t('ui.failed_to_reorder_starred_services')
   } finally {
     reorderBusy.value = false
   }
@@ -365,9 +368,9 @@ function emptyStateMessage() {
 }
 
 const ACTION_CONFIRM: Record<SiteAction, { title: string; message: (name: string) => string; confirmLabel: string; variant: 'primary' | 'danger' }> = {
-  start: { title: 'Start service', message: (name) => `Start "${name}"?`, confirmLabel: 'Start', variant: 'primary' },
-  stop: { title: 'Stop service', message: (name) => `Stop "${name}"? This may affect anything depending on it.`, confirmLabel: 'Stop', variant: 'danger' },
-  restart: { title: 'Restart service', message: (name) => `Restart "${name}"? This will briefly interrupt it.`, confirmLabel: 'Restart', variant: 'primary' },
+  start: { title: t('ui.start_service'), message: (name) => `Start "${name}"?`, confirmLabel: t('docker.start'), variant: 'primary' },
+  stop: { title: t('ui.stop_service'), message: (name) => `Stop "${name}"? This may affect anything depending on it.`, confirmLabel: t('docker.stop'), variant: 'danger' },
+  restart: { title: t('ui.restart_service'), message: (name) => `Restart "${name}"? This will briefly interrupt it.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
 async function confirmAction(serviceName: string, action: SiteAction) {

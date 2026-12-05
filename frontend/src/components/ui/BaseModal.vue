@@ -14,7 +14,7 @@
         >
           <header class="modal-header">
             <h2 :id="titleId" class="modal-title">{{ title }}</h2>
-            <button type="button" class="modal-close" aria-label="Close dialog" @click="emit('close')">
+            <button type="button" class="modal-close" :aria-label="t('ui.close_dialog')" @click="emit('close')">
               ✕
             </button>
           </header>
@@ -29,6 +29,10 @@
 
 <script setup lang="ts">
 import { nextTick, onUnmounted, ref, useId, watch } from 'vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = withDefaults(defineProps<{
   open: boolean

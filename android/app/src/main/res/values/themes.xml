@@ -4,4 +4,8 @@
         <item name="android:statusBarColor">#0a0e0d</item>
         <item name="android:navigationBarColor">#0a0e0d</item>
     </style>
+    <style name="Theme.CarbonPanel.Main" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">#0a0e0d</item>
+        <item name="android:navigationBarColor">#0a0e0d</item>
+    </style>
 </resources>

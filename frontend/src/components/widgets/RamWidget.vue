@@ -1,7 +1,7 @@
 <template>
   <BaseCard>
     <template #header>
-      <span class="card-title">Memory</span>
+      <span class="card-title">{{ t('widgets.memory') }}</span>
       <span :class="['badge', pctBadge(mem.percent)]">{{ mem.percent.toFixed(1) }}%</span>
     </template>
 
@@ -18,21 +18,21 @@
 
     <div class="mem-stats">
       <div class="stat">
-        <span class="stat-lbl">Used</span>
+        <span class="stat-lbl">{{ t('ui.used') }}</span>
         <span class="stat-val text-accent">{{ fmt(mem.used_mb) }} {{ unitLabel }}</span>
       </div>
       <div class="stat">
-        <span class="stat-lbl">Free</span>
+        <span class="stat-lbl">{{ t('ui.free') }}</span>
         <span class="stat-val">{{ fmt(mem.free_mb) }} {{ unitLabel }}</span>
       </div>
       <div class="stat">
-        <span class="stat-lbl">Total</span>
+        <span class="stat-lbl">{{ t('ui.total') }}</span>
         <span class="stat-val">{{ fmt(mem.total_mb) }} {{ unitLabel }}</span>
       </div>
     </div>
 
     <div v-if="mem.swap_total_mb > 0" class="swap-row">
-      <span class="swap-lbl">Swap</span>
+      <span class="swap-lbl">{{ t('ui.swap') }}</span>
       <div class="bar-track swap">
         <div class="bar-fill swap-fill" :style="{ width: swapPct + '%' }" />
       </div>
@@ -51,6 +51,10 @@ import BaseCard from '@/components/ui/BaseCard.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
 import type { MemoryMetrics } from '@/types/metrics'
 import { useDisplayPrefsStore } from '@/stores/displayPrefs'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ mem: MemoryMetrics; history: number[] }>()
 const display = useDisplayPrefsStore()

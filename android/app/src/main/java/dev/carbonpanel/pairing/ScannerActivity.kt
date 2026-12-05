@@ -1,5 +1,7 @@
 package dev.carbonpanel.pairing
 
+import android.content.Context
+import androidx.core.content.ContextCompat
 import com.journeyapps.barcodescanner.CaptureActivity
 import com.journeyapps.barcodescanner.DecoratedBarcodeView
 import dev.carbonpanel.R
@@ -19,6 +21,10 @@ import dev.carbonpanel.R
  * screen stays black.
  */
 class ScannerActivity : CaptureActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(ContextCompat.getContextForLanguage(newBase))
+    }
+
     override fun initializeContent(): DecoratedBarcodeView {
         setContentView(R.layout.activity_scanner)
         return findViewById(R.id.zxing_barcode_scanner)

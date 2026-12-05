@@ -1,24 +1,24 @@
 <template>
   <div class="dashboard" :class="{ 'edit-active': editMode }">
     <p v-if="!metrics.latest" class="metrics-status" role="status">
-      Connecting to live metrics… Your stats will appear when the connection is ready.
+      {{ t('ui.connecting_to_live_metrics_your_stats_will_appear_when') }}
     </p>
     <p v-else-if="!metrics.connected" class="metrics-status" role="status">
-      Live metrics disconnected. Reconnecting… Displaying the last received values.
+      {{ t('ui.live_metrics_disconnected_reconnecting_displaying_the_last_received_values') }}
     </p>
 
     <!-- Edit toolbar -->
     <Transition name="toolbar">
       <div v-if="editMode" class="edit-toolbar">
         <span class="edit-hint">
-          {{ compactEditor ? 'Drag or use arrow keys to reorder · × to remove' : 'Drag to move · corners to resize · arrow keys move · Shift+arrows resize' }}
+          {{ compactEditor ? t('ui.drag_or_use_arrow_keys_to_reorder_to_remove') : t('ui.drag_to_move_corners_to_resize_arrow_keys_move') }}
         </span>
         <select v-if="hiddenWidgets.length" class="tb-add" @change="onAddWidget($event)">
-          <option value="">+ Add widget…</option>
+          <option value="">{{ t('ui.add_widget') }}</option>
           <option v-for="w in hiddenWidgets" :key="w.id" :value="w.id">{{ WIDGET_LABELS[w.id] }}</option>
         </select>
-        <button class="tb-btn" @click="resetLayout">Reset</button>
-        <button class="tb-btn tb-done" @click="exitEdit">Done</button>
+        <button class="tb-btn" @click="resetLayout">{{ t('ui.reset') }}</button>
+        <button class="tb-btn tb-done" @click="exitEdit">{{ t('ui.done') }}</button>
       </div>
     </Transition>
 
@@ -27,7 +27,7 @@
       v-if="!editMode && metrics.latest"
       ref="editButtonEl"
       class="edit-fab"
-      aria-label="Edit dashboard layout"
+      :aria-label="t('ui.edit_dashboard_layout')"
       @click="enterEdit"
     >
       ⊞
@@ -35,7 +35,7 @@
 
     <div v-if="!metrics.latest && visibleWidgets.length === 0" class="loading">
       <span class="loading-dot" /><span class="loading-dot" /><span class="loading-dot" />
-      <span class="loading-text">Connecting…</span>
+      <span class="loading-text">{{ t('logs.connecting') }}</span>
     </div>
 
 
@@ -52,6 +52,7 @@
       v-else
       ref="gridEl"
       class="grid"
+      dir="ltr"
       :class="{ 'grid-edit': editMode }"
     >
       <div
@@ -62,11 +63,11 @@
         :style="gridItemStyle(w.id)"
         :role="editMode ? 'group' : undefined"
         :tabindex="editMode ? 0 : undefined"
-        :aria-label="editMode ? `Edit ${WIDGET_LABELS[w.id]} widget. Arrow keys move; Shift plus arrow keys resize.` : undefined"
+        :aria-label="editMode ? t('ui.edit_value_widget_arrow_keys_move_shift_plus_arrow', { value: WIDGET_LABELS[w.id] }) : undefined"
         @pointerdown="editMode ? startDrag(w.id, $event) : undefined"
         @keydown="editMode ? onWidgetKeydown(w.id, $event) : undefined"
       >
-        <div class="widget-body" :class="{ 'no-pe': editMode }">
+        <div class="widget-body" :dir="isRtl ? 'rtl' : 'ltr'" :class="{ 'no-pe': editMode }">
           <component :is="w.comp" v-bind="w.props" />
         </div>
         <template v-if="editMode">
@@ -76,7 +77,7 @@
           <span class="handle br" aria-hidden="true" @pointerdown.stop.prevent="startResize(w.id, 'br', $event)" />
           <button
             class="widget-remove"
-            :aria-label="`Remove ${WIDGET_LABELS[w.id]} from dashboard`"
+            :aria-label="t('ui.remove_value_from_dashboard', { value: WIDGET_LABELS[w.id] })"
             @pointerdown.stop.prevent
             @click.stop="layoutStore.toggleHidden(w.id)"
           >×</button>
@@ -383,6 +384,12 @@ onUnmounted(() => {
 
 // Attach/detach ResizeObserver when edit-grid mounts
 import { watchEffect } from 'vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const locale = useLocaleStore()
+const { t } = locale
+const isRtl = computed(() => locale.locale === 'ar' || locale.locale === 'ur')
+
 watchEffect(() => {
   if (editMode.value && gridEl.value && ro) {
     ro.observe(gridEl.value)
@@ -394,11 +401,12 @@ watchEffect(() => {
 
 // ── Widget configs for edit mode ───────────────────────────────────────────────
 
-const WIDGET_LABELS: Record<WidgetId, string> = {
-  bookmarks: 'Bookmarks', siteTraffic: 'Site Traffic', cpu: 'CPU', ram: 'RAM', gpu: 'GPU',
-  system: 'System', disk: 'Disk', network: 'Network', cpuTemp: 'CPU Temp', bandwidth: 'Bandwidth',
-  history: 'History', processes: 'Processes',
-}
+const WIDGET_LABELS = computed<Record<WidgetId, string>>(() => ({
+  bookmarks: t('ui.bookmarks'), siteTraffic: t('ui.site_traffic'), cpu: 'CPU', ram: 'RAM', gpu: 'GPU',
+  system: t('ui.system'), disk: t('widgets.disk'), network: t('widgets.network'),
+  cpuTemp: t('widgets.cpuTemp'), bandwidth: t('widgets.bandwidth'),
+  history: t('widgets.history'), processes: t('widgets.processes'),
+}))
 
 // Widgets whose data is currently available, regardless of user show/hide choice
 const eligibleWidgets = computed(() => {
@@ -440,15 +448,15 @@ function onAddWidget(e: Event) {
 
 // Groups preserve reading order, while CSS chooses one, two, or three columns.
 // Automatic placement never writes coordinates into the saved manual layout.
-const AUTO_GROUPS = [
-  { label: 'Compute', ids: ['cpu', 'ram', 'gpu'] },
-  { label: 'System and cooling', ids: ['system', 'cpuTemp', 'bandwidth'] },
-  { label: 'Storage and traffic', ids: ['disk', 'network', 'siteTraffic'] },
-  { label: 'History', ids: ['history'] },
-  { label: 'Processes', ids: ['processes'] },
-  { label: 'Bookmarks', ids: ['bookmarks'] },
-] as const
-const automaticGroups = computed(() => AUTO_GROUPS.map(group => ({
+const autoGroups = computed(() => [
+  { label: t('ui.compute'), ids: ['cpu', 'ram', 'gpu'] },
+  { label: t('ui.system_and_cooling'), ids: ['system', 'cpuTemp', 'bandwidth'] },
+  { label: t('ui.storage_and_traffic'), ids: ['disk', 'network', 'siteTraffic'] },
+  { label: t('widgets.history'), ids: ['history'] },
+  { label: t('widgets.processes'), ids: ['processes'] },
+  { label: t('ui.bookmarks'), ids: ['bookmarks'] },
+] as const)
+const automaticGroups = computed(() => autoGroups.value.map(group => ({
   label: group.label,
   widgets: group.ids.flatMap(id => visibleWidgets.value.filter(w => w.id === id)),
 })).filter(group => group.widgets.length))

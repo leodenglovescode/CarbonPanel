@@ -1,31 +1,31 @@
 <template>
-  <BaseModal :open="!!source" title="Set background photo" max-width="720px" @close="!busy && emit('close')">
+  <BaseModal :open="!!source" :title="t('ui.set_background_photo')" max-width="720px" @close="!busy && emit('close')">
     <fieldset class="destinations" :disabled="busy">
-      <legend>Where should this photo appear?</legend>
-      <label v-for="destination in backgroundTargets" :key="destination.key"><input v-model="targets" type="checkbox" :value="destination.key" /> {{ destination.label }}</label>
+      <legend>{{ t('ui.where_should_this_photo_appear') }}</legend>
+      <label v-for="destination in backgroundTargets" :key="destination.key"><input v-model="targets" type="checkbox" :value="destination.key" /> {{ t(destination.label) }}</label>
     </fieldset>
-    <label class="crop-mode">Crop layout
-      <select v-model="mode" :disabled="busy"><option value="shared">Same crop on every selected screen</option><option value="separate">Separate web and phone crops</option></select>
+    <label class="crop-mode">{{ t('ui.crop_layout') }}
+      <select v-model="mode" :disabled="busy"><option value="shared">{{ t('ui.same_crop_on_every_selected_screen') }}</option><option value="separate">{{ t('ui.separate_web_and_phone_crops') }}</option></select>
     </label>
-    <p class="hint">Upload once. Drag to position the photo, then save all selected screens together.</p>
-    <div v-if="mode === 'separate'" class="crop-tabs" role="group" aria-label="Edit crop">
-      <button :class="{ active: active === 'web' }" :disabled="busy" @click="active = 'web'">Web crop · landscape</button>
-      <button :class="{ active: active === 'phone' }" :disabled="busy" @click="active = 'phone'">Phone crop · portrait</button>
+    <p class="hint">{{ t('ui.upload_once_drag_to_position_the_photo_then_save') }}</p>
+    <div v-if="mode === 'separate'" class="crop-tabs" role="group" :aria-label="t('ui.edit_crop')">
+      <button :class="{ active: active === 'web' }" :disabled="busy" @click="active = 'web'">{{ t('ui.web_crop_landscape') }}</button>
+      <button :class="{ active: active === 'phone' }" :disabled="busy" @click="active = 'phone'">{{ t('ui.phone_crop_portrait') }}</button>
     </div>
     <div class="crop-preview" :style="{ aspectRatio: String(aspect), width: `min(100%, ${300 * aspect}px)` }" @pointerdown="startDrag" @pointermove="drag" @pointerup="stopDrag" @pointercancel="stopDrag">
-      <canvas ref="canvas" aria-label="Cropped image preview" />
+      <canvas ref="canvas" :aria-label="t('ui.cropped_image_preview')" />
     </div>
     <fieldset class="controls" :disabled="busy">
-      <label>Shape<select v-model="shape"><option value="original">Original</option><option value="16:9">Landscape · 16:9</option><option value="9:16">Portrait · 9:16</option><option value="1:1">Square · 1:1</option></select></label>
-      <label>Output long edge<select v-model.number="size"><option :value="960">960 px</option><option :value="1920">1920 px</option><option :value="2560">2560 px</option></select></label>
-      <label>Zoom · {{ zoom.toFixed(1) }}×<input v-model.number="zoom" type="range" min="1" max="4" step="0.05" /></label>
-      <label>Horizontal position<input v-model.number="x" type="range" min="0" max="1" step="0.01" /></label>
-      <label>Vertical position<input v-model.number="y" type="range" min="0" max="1" step="0.01" /></label>
+      <label>{{ t('ui.shape') }}<select v-model="shape"><option value="original">{{ t('ui.original') }}</option><option value="16:9">{{ t('ui.landscape_16_9') }}</option><option value="9:16">{{ t('ui.portrait_9_16') }}</option><option value="1:1">{{ t('ui.square_1_1') }}</option></select></label>
+      <label>{{ t('ui.output_long_edge') }}<select v-model.number="size"><option :value="960">960 px</option><option :value="1920">1920 px</option><option :value="2560">2560 px</option></select></label>
+      <label>{{ t('ui.zoom') }} {{ zoom.toFixed(1) }}×<input v-model.number="zoom" type="range" min="1" max="4" step="0.05" /></label>
+      <label>{{ t('ui.horizontal_position') }}<input v-model.number="x" type="range" min="0" max="1" step="0.01" /></label>
+      <label>{{ t('ui.vertical_position') }}<input v-model.number="y" type="range" min="0" max="1" step="0.01" /></label>
     </fieldset>
-    <p v-if="targets.includes('login')" class="hint">The web login photo is visible before sign-in.</p>
-    <p v-if="mode === 'separate'" class="hint">Both crops use the original photo. Switching tabs keeps your adjustments; one save applies both.</p>
+    <p v-if="targets.includes('login')" class="hint">{{ t('ui.the_web_login_photo_is_visible_before_sign_in') }}</p>
+    <p v-if="mode === 'separate'" class="hint">{{ t('ui.both_crops_use_the_original_photo_switching_tabs_keeps') }}</p>
     <p v-if="error" role="alert" class="error">{{ error }}</p>
-    <div class="actions"><button :disabled="busy" @click="emit('close')">Cancel</button><button :disabled="busy || !image || !targets.length" class="primary" @click="save">{{ busy ? 'Saving…' : `Save to ${targets.length} ${targets.length === 1 ? 'screen' : 'screens'}` }}</button></div>
+    <div class="actions"><button :disabled="busy" @click="emit('close')">{{ t('common.cancel') }}</button><button :disabled="busy || !image || !targets.length" class="primary" @click="save">{{ busy ? t('settings.saving') : t('ui.save_to_screens', { count: targets.length }) }}</button></div>
   </BaseModal>
 </template>
 
@@ -35,6 +35,10 @@ import BaseModal from '@/components/ui/BaseModal.vue'
 import { backgroundTargets, useBackgroundStore } from '@/stores/background'
 import type { BackgroundTarget } from '@/api/backgrounds'
 import { cropRectangle } from '@/utils/imageCrop'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 const props = defineProps<{ source: Blob | null; initialTargets?: BackgroundTarget[] }>()
 const emit = defineEmits<{ close: [] }>()
 const bg = useBackgroundStore()
@@ -64,10 +68,10 @@ watch(() => props.source, source => {
   const img = new Image()
   img.onload = async () => {
     if (currentGeneration !== generation) return
-    if (img.naturalWidth * img.naturalHeight > 40_000_000) { error.value = 'Please use an image smaller than 40 megapixels.'; return }
+    if (img.naturalWidth * img.naturalHeight > 40_000_000) { error.value = t('ui.please_use_an_image_smaller_than_40_megapixels'); return }
     image.value = img; await nextTick(); paint()
   }
-  img.onerror = () => { if (currentGeneration === generation) error.value = 'This image could not be opened. Try a JPEG, PNG, or WebP image.' }
+  img.onerror = () => { if (currentGeneration === generation) error.value = t('ui.this_image_could_not_be_opened_try_a_jpeg') }
   img.src = objectUrl
 })
 function render(output: HTMLCanvasElement, cropSettings: Crop, longEdge: number) {
@@ -105,7 +109,7 @@ async function save() {
     const phone = mode.value === 'separate' ? await encode(crops.value.phone) : null
     await bg.applyCrops(original, web, phone, targets.value)
     emit('close')
-  } catch { error.value = 'The photo could not be saved. Your crop settings are kept here; try again.' } finally { busy.value = false }
+  } catch { error.value = t('ui.the_photo_could_not_be_saved_your_crop_settings') } finally { busy.value = false }
 }
 onUnmounted(() => { generation++; if (objectUrl) URL.revokeObjectURL(objectUrl) })
 </script>

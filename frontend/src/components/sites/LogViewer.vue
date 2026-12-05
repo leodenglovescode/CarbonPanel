@@ -3,14 +3,14 @@
     <div class="log-toolbar">
       <span class="log-status">
         <span :class="['ws-dot', wsConnected ? 'dot-green' : 'dot-gray']" />
-        {{ wsConnected ? 'Live' : 'Disconnected' }}
+        {{ wsConnected ? t('common.live') : t('logs.disconnected') }}
       </span>
-      <span class="log-path">{{ logPath ?? 'No log path' }}</span>
+      <span class="log-path">{{ logPath ?? t('ui.no_log_path') }}</span>
       <div class="toolbar-actions">
         <button :class="['follow-btn', { active: follow }]" @click="follow = !follow">
-          {{ follow ? '⬇ Follow' : '⬇ Follow' }}
+          {{ follow ? t('ui.follow') : t('ui.follow') }}
         </button>
-        <button class="clear-btn" @click="lines = []">Clear</button>
+        <button class="clear-btn" @click="lines = []">{{ t('logs.clear') }}</button>
       </div>
     </div>
 
@@ -27,6 +27,10 @@
 
 <script setup lang="ts">
 import { ref, watch, onMounted, onUnmounted, nextTick } from 'vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 const props = defineProps<{ siteId: string; logPath: string | null }>()
 

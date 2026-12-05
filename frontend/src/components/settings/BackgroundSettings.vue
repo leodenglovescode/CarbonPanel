@@ -1,38 +1,38 @@
 <template>
   <div>
-    <p class="description">Choose a photo once, adjust its crop, and save it to the web app, web login, and Android app together.</p>
-    <p v-if="bg.error || error" role="alert" class="error">{{ error || bg.error }} <button @click="bg.loadShared()">Reload</button></p>
+    <p class="description">{{ t('ui.choose_a_photo_once_adjust_its_crop_and_save') }}</p>
+    <p v-if="bg.error || error" role="alert" class="error">{{ error || bg.error }} <button @click="bg.loadShared()">{{ t('ui.reload') }}</button></p>
     <div class="photo-toolbar">
-      <button class="primary" :disabled="busy || !bg.ready" @click="pickPhoto()">Choose photo</button>
-      <button v-if="bg.settings.sourceVersion" :disabled="busy" @click="adjustOriginal">Adjust last uploaded photo</button>
-      <span class="hint">One upload · select screens and crops in the next step</span>
+      <button class="primary" :disabled="busy || !bg.ready" @click="pickPhoto()">{{ t('ui.choose_photo') }}</button>
+      <button v-if="bg.settings.sourceVersion" :disabled="busy" @click="adjustOriginal">{{ t('ui.adjust_last_uploaded_photo') }}</button>
+      <span class="hint">{{ t('ui.one_upload_select_screens_and_crops_in_the_next') }}</span>
     </div>
-    <p v-if="!bg.ready" role="status" class="description">Loading server backgrounds…</p>
+    <p v-if="!bg.ready" role="status" class="description">{{ t('ui.loading_server_backgrounds') }}</p>
     <div v-else class="screen-previews">
       <article v-for="item in backgroundTargets" :key="item.key" class="screen-card">
-        <div class="preview" :style="previewStyle(item.key)"><span>{{ item.label }}</span></div>
-        <div class="screen-caption"><span>{{ bg.settings.targets[item.key].type === 'color' ? 'Theme color' : bg.settings.targets[item.key].type === 'image' ? 'Photo' : 'Gradient' }}</span><button :aria-label="`Customize ${item.label}`" @click="customize(item.key)">Customize</button></div>
+        <div class="preview" :style="previewStyle(item.key)"><span>{{ t(item.label) }}</span></div>
+        <div class="screen-caption"><span>{{ bg.settings.targets[item.key].type === 'color' ? t('ui.theme_color') : bg.settings.targets[item.key].type === 'image' ? t('ui.photo') : t('ui.gradient') }}</span><button :aria-label="t('ui.customize_label', { label: t(item.label) })" @click="customize(item.key)">{{ t('ui.customize') }}</button></div>
       </article>
     </div>
-    <p class="hint">The Android server chooser has its own local photo in the phone’s App settings. Pairing does not have a login background.</p>
+    <p class="hint">{{ t('ui.the_android_server_chooser_has_its_own_local_photo') }}</p>
     <details ref="details" class="individual-settings">
-      <summary>Settings for an individual screen</summary>
+      <summary>{{ t('ui.settings_for_an_individual_screen') }}</summary>
       <div class="editor-controls">
-        <label>Screen<select v-model="target"><option v-for="item in backgroundTargets" :key="item.key" :value="item.key">{{ item.label }}</option></select></label>
-        <label>Background<select :value="config.type" @change="bg.setBackground(target, { type: value($event) as BgConfig['type'] })"><option value="color">Theme color</option><option value="gradient">Gradient</option><option value="image">Photo</option></select></label>
+        <label>{{ t('ui.screen') }}<select v-model="target"><option v-for="item in backgroundTargets" :key="item.key" :value="item.key">{{ t(item.label) }}</option></select></label>
+        <label>{{ t('ui.background') }}<select :value="config.type" @change="bg.setBackground(target, { type: value($event) as BgConfig['type'] })"><option value="color">{{ t('ui.theme_color') }}</option><option value="gradient">{{ t('ui.gradient') }}</option><option value="image">{{ t('ui.photo') }}</option></select></label>
         <template v-if="config.type === 'gradient'">
-          <label>Start color<input type="color" :value="config.gradientStart" @change="bg.setBackground(target, { gradientStart: value($event) })" /></label>
-          <label>End color<input type="color" :value="config.gradientEnd" @change="bg.setBackground(target, { gradientEnd: value($event) })" /></label>
-          <label>Angle · {{ config.gradientAngle }}°<input type="range" min="0" max="360" :value="config.gradientAngle" @change="bg.setBackground(target, { gradientAngle: +value($event) })" /></label>
+          <label>{{ t('ui.start_color') }}<input type="color" :value="config.gradientStart" @change="bg.setBackground(target, { gradientStart: value($event) })" /></label>
+          <label>{{ t('ui.end_color') }}<input type="color" :value="config.gradientEnd" @change="bg.setBackground(target, { gradientEnd: value($event) })" /></label>
+          <label>{{ t('ui.angle') }} {{ config.gradientAngle }}°<input type="range" min="0" max="360" :value="config.gradientAngle" @change="bg.setBackground(target, { gradientAngle: +value($event) })" /></label>
         </template>
-        <div v-if="config.type === 'image'" class="actions"><button :disabled="busy" @click="pickPhoto([target])">Change this photo</button><button v-if="bg.imageUrl(target)" :disabled="busy" @click="cropExisting">Adjust this crop</button></div>
+        <div v-if="config.type === 'image'" class="actions"><button :disabled="busy" @click="pickPhoto([target])">{{ t('ui.change_this_photo') }}</button><button v-if="bg.imageUrl(target)" :disabled="busy" @click="cropExisting">{{ t('ui.adjust_this_crop') }}</button></div>
         <template v-if="config.type !== 'color'">
           <label v-for="control in controls" :key="control.key">{{ control.label }} · {{ config[control.key] }}{{ control.unit }}<input type="range" :min="control.min" :max="control.max" :value="config[control.key]" @change="bg.setBackground(target, { [control.key]: +value($event) })" /></label>
         </template>
-        <div class="actions"><button :disabled="busy" @click="run(() => bg.copy(target, backgroundTargets.map(t => t.key)))">Use this background on all three screens</button><button :disabled="busy" @click="run(() => bg.reset(target))">Reset this screen</button></div>
+        <div class="actions"><button :disabled="busy" @click="run(() => bg.copy(target, backgroundTargets.map(t => t.key)))">{{ t('ui.use_this_background_on_all_three_screens') }}</button><button :disabled="busy" @click="run(() => bg.reset(target))">{{ t('ui.reset_this_screen') }}</button></div>
       </div>
     </details>
-    <p class="hint" role="status">{{ busy || bg.saving ? 'Saving to server…' : 'Photos and display settings are saved on this server.' }}</p>
+    <p class="hint" role="status">{{ busy || bg.saving ? t('ui.saving_to_server') : t('ui.photos_and_display_settings_are_saved_on_this_server') }}</p>
     <input ref="fileInput" type="file" accept="image/*" hidden @change="choose" />
     <BackgroundCrop :source="cropSource" :initial-targets="cropTargets" @close="cropSource = null" />
   </div>
@@ -43,14 +43,18 @@ import api from '@/api'
 import { backgroundApi, type BackgroundTarget, type BgConfig } from '@/api/backgrounds'
 import { backgroundTargets, useBackgroundStore } from '@/stores/background'
 import BackgroundCrop from './BackgroundCrop.vue'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 const bg = useBackgroundStore(), target = ref<BackgroundTarget>('app')
 const config = computed(() => bg.settings.targets[target.value])
 const busy = ref(false), error = ref(''), fileInput = ref<HTMLInputElement | null>(null), cropSource = ref<Blob | null>(null)
 const details = ref<HTMLDetailsElement | null>(null), cropTargets = ref<BackgroundTarget[] | undefined>()
 const controls = [
-  { key: 'blur' as const, label: 'Blur', min: 0, max: 20, unit: 'px' },
-  { key: 'brightness' as const, label: 'Brightness', min: 30, max: 150, unit: '%' },
-  { key: 'overlay' as const, label: 'Contrast overlay', min: 0, max: 80, unit: '%' },
+  { key: 'blur' as const, label: t('ui.blur'), min: 0, max: 20, unit: 'px' },
+  { key: 'brightness' as const, label: t('ui.brightness'), min: 30, max: 150, unit: '%' },
+  { key: 'overlay' as const, label: t('ui.contrast_overlay'), min: 0, max: 80, unit: '%' },
 ]
 function previewStyle(destination: BackgroundTarget) {
   const cfg = bg.settings.targets[destination]
@@ -58,12 +62,12 @@ function previewStyle(destination: BackgroundTarget) {
 }
 function value(e: Event) { return (e.target as HTMLInputElement).value }
 function customize(destination: BackgroundTarget) { target.value = destination; if (details.value) { details.value.open = true; details.value.scrollIntoView({ block: 'nearest' }) } }
-async function run(action: () => Promise<unknown>) { busy.value = true; error.value = ''; try { await action() } catch { error.value = 'The background could not be saved. Please try again.' } finally { busy.value = false } }
+async function run(action: () => Promise<unknown>) { busy.value = true; error.value = ''; try { await action() } catch { error.value = t('ui.the_background_could_not_be_saved_please_try_again') } finally { busy.value = false } }
 function pickPhoto(destinations?: BackgroundTarget[]) { cropTargets.value = destinations; fileInput.value?.click() }
 function choose(e: Event) {
   const input = e.target as HTMLInputElement, file = input.files?.[0]; input.value = ''; error.value = ''
   if (!file) return
-  if (file.size > 20 * 1024 * 1024) { error.value = 'Image too large — max 20 MB'; return }
+  if (file.size > 20 * 1024 * 1024) { error.value = t('ui.image_too_large_max_20_mb'); return }
   cropSource.value = file
 }
 async function adjustOriginal() { cropTargets.value = undefined; await run(async () => { cropSource.value = (await backgroundApi.source()).data }) }

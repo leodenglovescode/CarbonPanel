@@ -3,12 +3,12 @@
     <template #header>
       <span class="card-title">CPU</span>
       <div class="header-right">
-        <span class="badge badge-gray">{{ cpu.per_core.length }} cores</span>
-        <span class="badge badge-gray" :title="cpu.frequency_source || 'CPU frequency is not exposed by the kernel'">
+        <span class="badge badge-gray">{{ t('ui.count_cores', { count: cpu.per_core.length }) }}</span>
+        <span class="badge badge-gray" :title="cpu.frequency_source || t('ui.cpu_frequency_is_not_exposed_by_the_kernel')">
           <template v-if="Number.isFinite(cpu.frequency_mhz) && cpu.frequency_mhz > 0">
-            {{ cpu.frequency_mhz.toFixed(0) }} MHz{{ cpu.frequency_kind === 'nominal' ? ' (nominal)' : '' }}
+            {{ cpu.frequency_mhz.toFixed(0) }} {{ t('ui.mhz') }}{{ cpu.frequency_kind === 'nominal' ? t('ui.nominal') : '' }}
           </template>
-          <template v-else>Frequency not reported</template>
+          <template v-else>{{ t('ui.frequency_not_reported') }}</template>
         </span>
         <span :class="['badge', pctBadge(cpu.aggregate)]">{{ cpu.aggregate.toFixed(1) }}%</span>
       </div>
@@ -36,7 +36,7 @@
           </div>
           <div class="load-item load-sep">
             <span class="load-val">{{ cpu.per_core.filter(p => p > 5).length }}</span>
-            <span class="load-lbl">Active</span>
+            <span class="load-lbl">{{ t('ui.active') }}</span>
           </div>
         </div>
       </div>
@@ -54,6 +54,10 @@ import BrandIcon from '@/components/ui/BrandIcon.vue'
 import RingChart from '@/components/charts/RingChart.vue'
 import Sparkline from '@/components/charts/Sparkline.vue'
 import type { CpuMetrics } from '@/types/metrics'
+import { useLocaleStore } from '@/stores/locale'
+
+const { t } = useLocaleStore()
+
 
 defineProps<{ cpu: CpuMetrics; history: number[] }>()
 
