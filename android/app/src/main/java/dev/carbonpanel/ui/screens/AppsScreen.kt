@@ -24,9 +24,14 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.carbonpanel.data.AppInfo
+import dev.carbonpanel.ui.Load
 import dev.carbonpanel.ui.PanelViewModel
 import dev.carbonpanel.ui.components.*
 import dev.carbonpanel.ui.theme.Danger
+
+private enum class AppScope(val value: String) {
+    All(""), Network("network"), Local("local"),
+}
 
 @Composable
 fun AppsScreen(viewModel: PanelViewModel) {
@@ -35,6 +40,18 @@ fun AppsScreen(viewModel: PanelViewModel) {
 
     LaunchedEffect(Unit) { viewModel.loadApps() }
 
+    var scope by remember { mutableStateOf(AppScope.All) }
+    var query by remember { mutableStateOf("") }
+    val filter = query.trim()
+    val display = when (val value = state) {
+        is Load.Ok -> value.copy(data = value.data.filter { app ->
+            (scope == AppScope.All || app.binding_scope == scope.value) &&
+                listOf(app.port.toString(), app.pid?.toString().orEmpty(), app.process_name,
+                    app.label, app.user, app.cmdline, app.bound_addresses.joinToString(", "))
+                    .any { it.contains(filter, ignoreCase = true) }
+        })
+        else -> value
+    }
     var labelling by remember { mutableStateOf<AppInfo?>(null) }
     var killing by remember { mutableStateOf<AppInfo?>(null) }
 
@@ -45,7 +62,7 @@ fun AppsScreen(viewModel: PanelViewModel) {
             title = { Text(stringResource(R.string.ui_fmt_label_port, app.port), style = MaterialTheme.typography.titleMedium) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MonoText(stringResource(R.string.ui_fmt_detected_as, app.auto_label))
+                    if (app.auto_label.isNotBlank()) MonoText(app.auto_label)
                     OutlinedTextField(
                         value = text,
                         onValueChange = { text = it },
@@ -71,16 +88,37 @@ fun AppsScreen(viewModel: PanelViewModel) {
             title = "Kill process",
             body = stringResource(R.string.ui_fmt_kill_port_process, app.process_name, app.pid ?: "?", app.port),
             confirmLabel = "Kill",
-            onConfirm = { viewModel.killApp(app.port, force = false) },
+            onConfirm = { app.pid?.let { viewModel.killApp(app.port, it, app.protocol) } },
             onDismiss = { killing = null },
         )
     }
 
     LoadList(
-        state = state,
+        state = display,
         onRefresh = { viewModel.loadApps(refresh = true) },
-        emptyTitle = "Nothing listening",
-        header = { item { SectionLabel("Listening ports") } },
+        emptyTitle = if (filter.isEmpty() && scope == AppScope.All) "Nothing listening" else "No matches",
+        header = {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SectionLabel("Listening ports")
+                    SearchField(query, { query = it }, placeholder = stringResource(R.string.filter_apps_by_address))
+                    if (state.dataOrNull.orEmpty().any { it.binding_scope.isNotEmpty() }) {
+                        val network = stringResource(R.string.network_bound)
+                        val local = stringResource(R.string.local_only)
+                        SegmentedFilterWrapped(
+                            options = AppScope.entries,
+                            selected = scope,
+                            label = { when (it) {
+                                AppScope.Network -> network
+                                AppScope.Local -> local
+                                AppScope.All -> "All"
+                            } },
+                            onSelect = { scope = it },
+                        )
+                    }
+                }
+            }
+        },
     ) { apps ->
         items(apps, key = { "${it.protocol}:${it.port}" }) { app ->
             PanelCard(Modifier.fillMaxWidth()) {
@@ -91,18 +129,24 @@ fun AppsScreen(viewModel: PanelViewModel) {
                 ) {
                     Column(Modifier.weight(1f)) {
                         Text(
-                            app.label.ifBlank { app.process_name },
+                            app.label.ifBlank { app.process_name }.ifBlank { "Unknown" },
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        MonoText(
-                            "${app.process_name} · ${app.user}" +
-                                (app.pid?.let { " · pid $it" } ?: ""),
-                            maxLines = 1,
-                        )
+                        val owner = listOf(app.process_name, app.user, app.pid?.let { "PID $it" }.orEmpty())
+                            .filter { it.isNotBlank() }.joinToString(" · ")
+                        if (owner.isNotBlank()) MonoText(owner, maxLines = 1)
                     }
                     StatusPill("${app.protocol.uppercase()}/${app.port}", MaterialTheme.colorScheme.primary)
+                }
+                if (app.bound_addresses.isNotEmpty()) {
+                    val scopeLabel = when (app.binding_scope) {
+                        "network" -> stringResource(R.string.network_bound)
+                        "local" -> stringResource(R.string.local_only)
+                        else -> localizeUiText("Unknown")
+                    }
+                    DetailRow(scopeLabel, app.bound_addresses.joinToString(", "))
                 }
                 if (app.cmdline.isNotBlank()) MonoText(app.cmdline, maxLines = 2)
                 Row(

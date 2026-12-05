@@ -17,6 +17,11 @@ import dev.carbonpanel.ui.theme.Warning
 
 @Composable
 fun RaidSection(state: RaidState, onRefresh: () -> Unit) {
+    val inventory = state.inventory
+    if (inventory == null || inventory.arrays.isEmpty()) {
+        state.error?.let { ErrorBanner(it) }
+        return
+    }
     val colors = MaterialTheme.colorScheme
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -25,16 +30,8 @@ fun RaidSection(state: RaidState, onRefresh: () -> Unit) {
             TextButton(onClick = onRefresh, enabled = !state.loading) { Text("Refresh") }
         }
         state.error?.let { ErrorBanner(it) }
-        if (state.loading && state.inventory == null) LoadingBlock(label = "Reading arrays…")
-        state.inventory?.let { inventory ->
-            inventory.errors.forEach { InfoBanner(it, Warning) }
-            if (inventory.arrays.isEmpty()) PanelCard(Modifier.fillMaxWidth(), spacing = 4) {
-                Text(if (inventory.available) "No RAID arrays detected" else "RAID inventory unavailable",
-                    style = MaterialTheme.typography.bodySmall)
-                MonoText("Linux MD software RAID. Hardware and vendor RAID controllers are not reported.")
-            }
-            inventory.arrays.forEach { array -> RaidCard(array, stale = state.error != null) }
-        }
+        inventory.errors.forEach { InfoBanner(it, Warning) }
+        inventory.arrays.forEach { array -> RaidCard(array, stale = state.error != null) }
     }
 }
 

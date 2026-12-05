@@ -11,6 +11,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text as MaterialText
 import dev.carbonpanel.ui.components.LocalizedText as Text
@@ -25,7 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import dev.carbonpanel.data.SiteResponse
 import dev.carbonpanel.ui.PanelViewModel
 import dev.carbonpanel.ui.components.*
@@ -39,8 +48,20 @@ fun SitesScreen(viewModel: PanelViewModel, onOpenSite: (String) -> Unit) {
     val state by viewModel.sites.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { viewModel.loadSites() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (isActive) {
+                viewModel.loadSites().join()
+                delay(30_000)
+            }
+        }
+    }
 
+    var removing by remember { mutableStateOf<SiteResponse?>(null) }
+    removing?.let { site ->
+        RemoveSiteDialog(site, onConfirm = { viewModel.removeSite(site.id) }, onDismiss = { removing = null })
+    }
     var confirm by remember { mutableStateOf<Triple<String, String, String>?>(null) }
 
     confirm?.let { (id, name, action) ->
@@ -66,6 +87,7 @@ fun SitesScreen(viewModel: PanelViewModel, onOpenSite: (String) -> Unit) {
                 busy = site.id in busy,
                 onAction = { confirm = Triple(site.id, site.name, it) },
                 onOpen = { onOpenSite(site.id) },
+                onRemove = { removing = site },
             )
         }
     }
@@ -77,6 +99,7 @@ private fun SiteRow(
     busy: Boolean,
     onAction: (String) -> Unit,
     onOpen: () -> Unit,
+    onRemove: () -> Unit,
 ) {
     PanelCard(modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
         Row(
@@ -112,12 +135,30 @@ private fun SiteRow(
                 TextButton(onClick = { onAction("start") }) { Text("Start", color = Accent) }
             }
             TextButton(onClick = onOpen) { Text("Details") }
+            IconButton(onClick = onRemove, enabled = !busy) {
+                Icon(
+                    Icons.Default.DeleteOutline,
+                    contentDescription = stringResource(R.string.remove_site),
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
 
 @Composable
-fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String) {
+private fun RemoveSiteDialog(site: SiteResponse, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+    ConfirmDialog(
+        title = stringResource(R.string.remove_site),
+        body = stringResource(R.string.remove_site_confirmation, site.name),
+        confirmLabel = "Remove",
+        onConfirm = onConfirm,
+        onDismiss = onDismiss,
+    )
+}
+
+@Composable
+fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String, onRemoved: () -> Unit) {
     val sites by viewModel.sites.collectAsStateWithLifecycle()
     val config by viewModel.siteConfig.collectAsStateWithLifecycle()
     val traffic by viewModel.siteTraffic.collectAsStateWithLifecycle()
@@ -125,6 +166,15 @@ fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String) {
     LaunchedEffect(siteId) { viewModel.loadSiteDetail(siteId) }
 
     val site = sites.dataOrNull?.firstOrNull { it.id == siteId }
+    val busy by viewModel.busy.collectAsStateWithLifecycle()
+    var removing by remember(siteId) { mutableStateOf(false) }
+    if (removing && site != null) {
+        RemoveSiteDialog(
+            site,
+            onConfirm = { viewModel.removeSite(siteId, onRemoved) },
+            onDismiss = { removing = false },
+        )
+    }
 
     androidx.compose.foundation.lazy.LazyColumn(
         modifier = Modifier.fillMaxWidth(),
@@ -143,6 +193,9 @@ fun SiteDetailScreen(viewModel: PanelViewModel, siteId: String) {
                         DetailRow("Logs", it.log_paths.joinToString("\n"))
                     }
                     it.status?.pid?.let { pid -> DetailRow("PID", pid.toString()) }
+                    TextButton(enabled = siteId !in busy, onClick = { removing = true }) {
+                        MaterialText(stringResource(R.string.remove_site), color = MaterialTheme.colorScheme.error)
+                    }
                 }
             }
         }

@@ -45,7 +45,7 @@ fun ServicesScreen(viewModel: PanelViewModel) {
     val kind by viewModel.serviceKind.collectAsStateWithLifecycle()
     val query by viewModel.serviceQuery.collectAsStateWithLifecycle()
 
-    LaunchedEffect(Unit) { viewModel.loadServices() }
+    LaunchedEffect(viewModel) { viewModel.openServices() }
 
     var confirm by remember { mutableStateOf<Pair<String, String>?>(null) }
 

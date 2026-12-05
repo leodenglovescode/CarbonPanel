@@ -1,8 +1,10 @@
 package dev.carbonpanel.ui
 
 import android.app.Application
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import dev.carbonpanel.R
 import dev.carbonpanel.data.*
 import dev.carbonpanel.net.ApiClient
 import dev.carbonpanel.repo.PanelRepository
@@ -146,6 +148,11 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     private val _showAllServices = MutableStateFlow(false)
     val showAllServices: StateFlow<Boolean> = _showAllServices.asStateFlow()
 
+    fun openServices() {
+        _showAllServices.value = false
+        loadServices()
+    }
+
     fun toggleShowAllServices() {
         _showAllServices.value = !_showAllServices.value
         loadServices(refresh = true)
@@ -157,13 +164,6 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun setServiceKind(kind: UnitKind) {
         _serviceKind.value = kind
-        // Timers are only in the response when the server is asked for every
-        // unit file, so selecting them implies widening the scope — otherwise
-        // the filter would just show an empty list and look broken.
-        if (kind == UnitKind.Timers && !_showAllServices.value) {
-            _showAllServices.value = true
-            loadServices(refresh = true)
-        }
     }
 
     private val _serviceQuery = MutableStateFlow("")
@@ -174,43 +174,63 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
     val dockerQuery: StateFlow<String> = _dockerQuery.asStateFlow()
     fun setDockerQuery(q: String) { _dockerQuery.value = q }
 
-    fun loadServices(refresh: Boolean = false) = viewModelScope.launch {
-        if (refresh) services.markRefreshing() else if (services.value !is Load.Ok) services.value = Load.Loading
-        services.applyResult(repo.services(includeAll = _showAllServices.value))
+    private var serviceLoad: kotlinx.coroutines.Job? = null
+
+    fun loadServices(refresh: Boolean = false) {
+        serviceLoad?.cancel()
+        serviceLoad = viewModelScope.launch {
+            if (refresh) services.markRefreshing() else services.value = Load.Loading
+            services.applyResult(repo.services(includeAll = _showAllServices.value))
+        }
     }
 
     fun serviceAction(name: String, action: String) = withBusy(name) {
         repo.serviceAction(name, action)
             .onSuccess { say("$name ${action}ed") }
             .onFailure { say(it.message ?: "$action failed") }
-        services.applyResult(repo.services(includeAll = _showAllServices.value))
+        loadServices(refresh = true)
     }
 
     fun serviceAutostart(name: String, enabled: Boolean) = withBusy(name) {
         repo.serviceAutostart(name, enabled)
             .onFailure { say(it.message ?: "Could not change autostart") }
-        services.applyResult(repo.services(includeAll = _showAllServices.value))
+        loadServices(refresh = true)
     }
 
     fun serviceStar(name: String, starred: Boolean) = withBusy(name) {
         repo.serviceStar(name, starred).onFailure { say(it.message ?: "Could not star") }
-        services.applyResult(repo.services(includeAll = _showAllServices.value))
+        loadServices(refresh = true)
     }
 
     // ── sites ──────────────────────────────────────────────────────────────
 
     val sites = MutableStateFlow<Load<List<SiteResponse>>>(Load.Loading)
 
-    fun loadSites(refresh: Boolean = false) = viewModelScope.launch {
-        if (refresh) sites.markRefreshing() else if (sites.value !is Load.Ok) sites.value = Load.Loading
-        sites.applyResult(repo.sites())
+    private var siteLoad: kotlinx.coroutines.Job? = null
+
+    fun loadSites(refresh: Boolean = false): kotlinx.coroutines.Job {
+        siteLoad?.cancel()
+        return viewModelScope.launch {
+            if (refresh) sites.markRefreshing() else if (sites.value !is Load.Ok) sites.value = Load.Loading
+            sites.applyResult(repo.sites())
+        }.also { siteLoad = it }
+    }
+
+    fun removeSite(id: String, onRemoved: () -> Unit = {}) = withBusy(id) {
+        repo.deleteSite(id).onSuccess {
+            siteLoad?.cancel()
+            sites.value.dataOrNull?.let { list -> sites.value = Load.Ok(list.filterNot { it.id == id }) }
+            onRemoved()
+        }.onFailure {
+            say(it.message ?: ContextCompat.getString(getApplication(), R.string.remove_site_failed))
+        }
     }
 
     fun siteAction(id: String, name: String, action: String) = withBusy(id) {
         repo.siteAction(id, action)
             .onSuccess { say("$name ${action}ed") }
             .onFailure { say(it.message ?: "$action failed") }
-        sites.applyResult(repo.sites())
+        loadSites()
     }
 
     val siteConfig = MutableStateFlow<Load<ConfigReadResponse>>(Load.Loading)
@@ -236,9 +256,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
             repo.raid().onSuccess {
                 raid.value = RaidState(inventory = it, loading = false)
             }.onFailure {
-                val message = if (it.message == "HTTP 404")
-                    "RAID monitoring is not available on this server. Update the server to enable it."
-                else it.message ?: "Could not refresh RAID status"
+                val message = if (it.message == "HTTP 404") null
+                    else it.message ?: "Could not refresh RAID status"
                 raid.value = raid.value.copy(loading = false, error = message)
             }
         }.also { raidJob = it }
@@ -251,7 +270,6 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshSmart() = withBusy("smart") {
         repo.refreshSmart()
-            .onSuccess { say("SMART rescan started") }
             .onFailure { say(it.message ?: "SMART refresh failed") }
         disks.applyResult(repo.disks())
     }
@@ -303,9 +321,8 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         apps.applyResult(repo.apps())
     }
 
-    fun killApp(port: Int, force: Boolean) = withBusy("port$port") {
-        repo.killApp(port, force)
-            .onSuccess { say("Killed process on port $port") }
+    fun killApp(port: Int, pid: Int, protocol: String) = withBusy("port$port") {
+        repo.killApp(port, pid, protocol)
             .onFailure { say(it.message ?: "Kill failed") }
         apps.applyResult(repo.apps())
     }

@@ -13,7 +13,7 @@
         </div>
 
         <div class="header-right">
-          <button class="delete-btn" @click="confirmDelete">{{ t('common.delete') }}</button>
+          <button class="delete-btn" :disabled="deleting" @click="confirmDelete">{{ t('ui.remove_site') }}</button>
         </div>
       </div>
 
@@ -78,7 +78,7 @@ import { useSitesStore } from '@/stores/sites'
 import { useDialogStore } from '@/stores/dialog'
 import LogViewer from '@/components/sites/LogViewer.vue'
 import ConfigEditor from '@/components/sites/ConfigEditor.vue'
-import type { SiteResponse } from '@/types/sites'
+import type { SiteResponse, SiteAction } from '@/types/sites'
 import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
@@ -115,9 +115,9 @@ const ACTION_CONFIRM: Record<'start' | 'stop' | 'restart', { title: string; mess
   restart: { title: t('ui.restart_site'), message: (name) => `Restart "${name}"? This will briefly take it offline.`, confirmLabel: t('docker.restart'), variant: 'primary' },
 }
 
-async function confirmAction(act: string) {
+async function confirmAction(act: SiteAction) {
   if (!site.value) return
-  const cfg = ACTION_CONFIRM[act as 'start' | 'stop' | 'restart']
+  const cfg = ACTION_CONFIRM[act]
   const confirmed = await dialog.confirm({
     title: cfg.title,
     message: cfg.message(site.value.name),
@@ -128,7 +128,7 @@ async function confirmAction(act: string) {
   await runAction(act)
 }
 
-async function runAction(act: string) {
+async function runAction(act: SiteAction) {
   if (!site.value) return
   actionLoading.value = act
   actionOutput.value = ''
@@ -153,21 +153,9 @@ function statusClass(s?: string) {
 
 async function confirmDelete() {
   if (!site.value) return
-  const confirmed = await dialog.confirm({
-    title: t('ui.delete_site'),
-    message: t('ui.delete_name_this_cannot_be_undone', { name: site.value.name }),
-    confirmLabel: t('common.delete'),
-    variant: 'danger',
-  })
-  if (confirmed) await doDelete()
-}
-
-async function doDelete() {
-  if (!site.value) return
   deleting.value = true
   try {
-    await store.deleteSite(site.value.id)
-    router.push('/sites')
+    if (await store.confirmRemoveSite(site.value)) await router.push('/sites')
   } finally {
     deleting.value = false
   }

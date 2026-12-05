@@ -101,6 +101,7 @@ class DiskInfo(BaseModel):
     can_unmount: bool
     bus_type: str
     smart: SmartResult | None
+    mounted: bool = True
 
 
 class UnmountRequest(BaseModel):
@@ -120,15 +121,14 @@ def _is_virtual(device: str, fstype: str) -> bool:
 
 
 def _get_bus_type(device: str) -> str:
-    dev = device.replace("/dev/", "")
+    dev = os.path.basename(smart_svc.physical_device(device))
     if dev.startswith("nvme"):
         return "nvme"
     if dev.startswith("mmcblk"):
         return "mmc"
     if dev.startswith("loop"):
         return "virtual"
-    base = re.sub(r"\d+$", "", dev)
-    sys_path = f"/sys/block/{base}"
+    sys_path = f"/sys/block/{dev}"
     if not os.path.exists(sys_path):
         return "unknown"
     try:
@@ -182,7 +182,7 @@ def _group_key(device: str) -> str:
 
 
 @router.get("", response_model=list[DiskInfo])
-async def list_disks(_: User = Depends(get_current_user)):
+async def list_disks(_: User = Depends(get_current_user), include_unmounted: bool = False):
     loop = asyncio.get_event_loop()
     partitions = await loop.run_in_executor(None, lambda: psutil.disk_partitions(all=False))
 
@@ -231,6 +231,19 @@ async def list_disks(_: User = Depends(get_current_user)):
             smart=_smart_response(phys),
         ))
 
+    if include_unmounted:
+        mounted_devices = {disk.physical_device for disk in results}
+        for device, reading in sorted(smart_svc.get_cache().items()):
+            if device in mounted_devices:
+                continue
+            results.append(DiskInfo(
+                device=device, mountpoint="", extra_mounts=[], physical_device=device,
+                fstype="", opts="", total_gb=(reading.capacity_bytes or 0) / _GB,
+                used_gb=0, free_gb=0, usage_percent=0, read_mb_s=0, write_mb_s=0,
+                is_removable=_is_removable(device), is_virtual=False, can_unmount=False,
+                bus_type=_get_bus_type(device), smart=_smart_model(reading), mounted=False,
+            ))
+
     return results
 
 
@@ -246,7 +259,7 @@ async def refresh_smart(_: User = Depends(get_current_user)):
     now = time.monotonic()
     elapsed = now - _last_smart_refresh_ts
     if elapsed < _SMART_REFRESH_COOLDOWN:
-        retry_after = int(_SMART_REFRESH_COOLDOWN - elapsed)
+        retry_after = max(1, int(_SMART_REFRESH_COOLDOWN - elapsed))
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail=f"SMART scan already triggered recently. Try again in {retry_after} seconds.",

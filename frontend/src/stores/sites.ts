@@ -1,7 +1,9 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { sitesApi } from '@/api'
-import type { SiteResponse, SiteCreate, SiteUpdate } from '@/types/sites'
+import { useDialogStore } from '@/stores/dialog'
+import { useLocaleStore } from '@/stores/locale'
+import type { SiteResponse, SiteCreate, SiteUpdate, SiteAction } from '@/types/sites'
 
 function getErrorMessage(error: unknown, fallback: string): string {
   if (
@@ -26,17 +28,23 @@ export const useSitesStore = defineStore('sites', () => {
   const sites = ref<SiteResponse[]>([])
   const loading = ref(false)
   const error = ref<string | null>(null)
+  const { t } = useLocaleStore()
+  const dialog = useDialogStore()
+  let fetchRequest = 0
 
-  async function fetchSites() {
-    loading.value = true
-    error.value = null
+  async function fetchSites(quiet = false) {
+    const request = ++fetchRequest
+    if (!quiet) {
+      loading.value = true
+      error.value = null
+    }
     try {
       const res = await sitesApi.list()
-      sites.value = res.data
+      if (request === fetchRequest) sites.value = res.data
     } catch (e: unknown) {
-      error.value = getErrorMessage(e, 'Failed to load sites')
+      if (!quiet && request === fetchRequest) error.value = getErrorMessage(e, 'Failed to load sites')
     } finally {
-      loading.value = false
+      if (request === fetchRequest) loading.value = false
     }
   }
 
@@ -62,18 +70,32 @@ export const useSitesStore = defineStore('sites', () => {
     }
   }
 
-  async function deleteSite(id: string): Promise<boolean> {
+  async function confirmRemoveSite(site: SiteResponse): Promise<boolean> {
+    const confirmed = await dialog.confirm({
+      title: t('ui.remove_site'),
+      message: t('ui.remove_site_confirmation', { name: site.name }),
+      confirmLabel: t('ui.remove'),
+      variant: 'danger',
+    })
+    if (!confirmed) return false
     try {
-      await sitesApi.delete(id)
-      sites.value = sites.value.filter((s) => s.id !== id)
+      await sitesApi.delete(site.id)
+      sites.value = sites.value.filter(item => item.id !== site.id)
+      // Discard any list response started before the deletion completed.
+      ++fetchRequest
+      loading.value = false
       return true
-    } catch (e: unknown) {
-      error.value = getErrorMessage(e, 'Failed to delete site')
+    } catch (error: unknown) {
+      await dialog.alert({
+        title: t('ui.remove_site'),
+        message: getErrorMessage(error, t('ui.failed_to_remove_site')),
+        variant: 'danger',
+      })
       return false
     }
   }
 
-  async function runAction(id: string, action: string): Promise<{ success: boolean; output: string }> {
+  async function runAction(id: string, action: SiteAction): Promise<{ success: boolean; output: string }> {
     try {
       const res = await sitesApi.action(id, action)
       const updated = await sitesApi.get(id)
@@ -85,5 +107,5 @@ export const useSitesStore = defineStore('sites', () => {
     }
   }
 
-  return { sites, loading, error, fetchSites, createSite, updateSite, deleteSite, runAction }
+  return { sites, loading, error, fetchSites, createSite, updateSite, confirmRemoveSite, runAction }
 })

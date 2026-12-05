@@ -283,6 +283,7 @@ export interface DiskInfo {
   can_unmount: boolean
   bus_type: string
   smart: SmartResult | null
+  mounted?: boolean
 }
 
 export interface AppInfo {
@@ -294,6 +295,8 @@ export interface AppInfo {
   cmdline: string
   auto_label: string
   custom_label: string | null
+  bound_addresses: string[]
+  binding_scope: 'local' | 'network' | 'unknown'
 }
 
 export interface ApiActionResponse {
@@ -302,7 +305,7 @@ export interface ApiActionResponse {
 }
 
 export const disksApi = {
-  list: () => api.get<DiskInfo[]>('/disks'),
+  list: () => api.get<DiskInfo[]>('/disks', { params: { include_unmounted: true } }),
   unmount: (mountpoint: string) => api.post<ApiActionResponse>('/disks/unmount', { mountpoint }),
   check: (mountpoint: string) => api.post<ApiActionResponse>('/disks/check', { mountpoint }),
   refreshSmart: () => api.post<SmartResult[]>('/disks/smart/refresh'),
@@ -314,8 +317,8 @@ export const appsApi = {
     api.put<ApiActionResponse>(`/apps/${port}/label`, { label }),
   deleteLabel: (port: number) =>
     api.delete<ApiActionResponse>(`/apps/${port}/label`),
-  kill: (port: number) =>
-    api.post<ApiActionResponse>(`/apps/${port}/kill`),
+  kill: (port: number, pid: number, protocol: string) =>
+    api.post<ApiActionResponse>(`/apps/${port}/kill`, undefined, { params: { pid, protocol } }),
 }
 
 export interface ContainerInfo {

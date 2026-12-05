@@ -1,5 +1,5 @@
 <template>
-  <section id="nas-monitor" class="nas-monitor" :aria-label="t('ui.nas_storage_overview')">
+  <section v-show="!data || hasRaid || hasLvm || channelCount || error" id="nas-monitor" class="nas-monitor" :aria-label="t('ui.nas_storage_overview')">
     <header class="overview-header">
       <div>
         <h2>{{ t('ui.storage_overview') }}</h2>
@@ -22,18 +22,14 @@
     </div>
 
     <template v-else>
-      <div class="storage-grid">
-        <section class="storage-panel" :aria-label="t('ui.raid_arrays')">
+      <div v-if="hasRaid || hasLvm" class="storage-grid" :class="{ 'single-panel': hasRaid !== hasLvm }">
+        <section v-if="hasRaid" class="storage-panel" :aria-label="t('ui.raid_arrays')">
           <header class="panel-header">
             <span class="section-mark" aria-hidden="true">MD</span>
             <div class="panel-heading"><h3>{{ t('ui.raid_arrays') }}</h3><span>{{ t('ui.linux_software_raid') }}</span></div>
             <span class="count-badge">{{ data.raid.arrays.length }}</span>
           </header>
           <div class="panel-body">
-            <div v-if="!data.raid.arrays.length" class="empty-state">
-              <strong>{{ t('ui.no_arrays_detected') }}</strong>
-              <p>{{ t('ui.linux_md_arrays_will_appear_here_hardware_raid_controllers') }}</p>
-            </div>
             <article v-for="array in data.raid.arrays" :key="array.device" class="array-card">
               <div class="item-heading">
                 <div class="item-identity">
@@ -72,14 +68,13 @@
           </div>
         </section>
 
-        <section class="storage-panel" :aria-label="t('ui.lvm_volume_groups')">
+        <section v-if="hasLvm" class="storage-panel" :aria-label="t('ui.lvm_volume_groups')">
           <header class="panel-header">
             <span class="section-mark lvm-mark" aria-hidden="true">VG</span>
             <div class="panel-heading"><h3>{{ t('ui.volume_groups') }}</h3><span>{{ t('ui.lvm_storage_allocation') }}</span></div>
             <span class="count-badge">{{ data.lvm.volume_groups.length }}</span>
           </header>
           <div class="panel-body">
-            <div v-if="!data.lvm.volume_groups.length" class="empty-state"><strong>{{ t('ui.no_volume_groups_detected') }}</strong><p>{{ t('ui.available_lvm_devices_and_logical_volumes_are_listed_below') }}</p></div>
             <article v-for="vg in data.lvm.volume_groups" :key="vg.vg_name" class="volume-group">
               <div class="item-heading">
                 <strong class="device-name" :title="vg.vg_name">{{ vg.vg_name }}</strong>
@@ -109,9 +104,9 @@
         </section>
       </div>
 
-      <section class="cooling-panel" :aria-label="t('ui.fan_and_pwm_readings')">
-        <div class="cooling-heading"><span class="section-mark fan-mark" aria-hidden="true">{{ t('ui.fan') }}</span><div><h3>{{ t('ui.cooling') }}</h3><p v-if="!data.fans.chips.length">{{ t('ui.no_fan_or_pwm_readings_are_exposed_by_this') }}</p><p v-else>{{ t('ui.reported_sensor_channels', { count: channelCount }) }}</p></div><span v-if="!data.fans.chips.length" class="neutral-badge cooling-empty">{{ t('ui.not_reported') }}</span></div>
-        <div v-if="data.fans.chips.length" class="sensor-grid">
+      <section v-if="channelCount" class="cooling-panel" :aria-label="t('ui.fan_and_pwm_readings')">
+        <div class="cooling-heading"><span class="section-mark fan-mark" aria-hidden="true">{{ t('ui.fan') }}</span><div><h3>{{ t('ui.cooling') }}</h3><p>{{ t('ui.reported_sensor_channels', { count: channelCount }) }}</p></div></div>
+        <div class="sensor-grid">
           <article v-for="chip in data.fans.chips" :key="chip.id" class="sensor-chip"><div class="sensor-chip-heading"><strong>{{ chip.name }}</strong><small>{{ chip.id }}</small></div><div v-for="channel in chip.channels" :key="channel.name" class="sensor-row"><span>{{ channel.label }}<small v-if="channel.enable != null">{{ t('ui.mode') }} {{ channel.enable }}</small></span><strong :class="{ 'danger-text': channel.fault === 1 }">{{ channel.value ?? '—' }} <small>{{ channel.kind === 'fan' ? 'RPM' : t('ui.255_pwm') }}</small><small v-if="channel.fault === 1" class="sensor-fault">{{ t('ui.sensor_fault') }}</small></strong></div></article>
         </div>
         <details v-if="data.fans.errors.length" class="diagnostics"><summary>{{ t('ui.monitoring_warning_count', { count: data.fans.errors.length }) }}</summary><p v-for="message in data.fans.errors" :key="message">{{ message }}</p></details>
@@ -148,6 +143,11 @@ const updatedAt = ref<Date | null>(null)
 const updatedLabel = computed(() => updatedAt.value
   ? `Updated ${updatedAt.value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · every 30s`
   : 'Auto refresh · 30s')
+const hasRaid = computed(() => Boolean(data.value?.raid.arrays.length))
+const hasLvm = computed(() => {
+  const lvm = data.value?.lvm
+  return Boolean(lvm && (lvm.volume_groups.length || lvm.physical_volumes.length || lvm.logical_volumes.length))
+})
 const channelCount = computed(() => data.value?.fans.chips.reduce((n, chip) => n + chip.channels.length, 0) ?? 0)
 const ungroupedDevices = computed(() => data.value?.lvm.physical_volumes.filter(pv => !hasGroup(pv.vg_name)) ?? [])
 const ungroupedVolumes = computed(() => data.value?.lvm.logical_volumes.filter(lv => !hasGroup(lv.vg_name)) ?? [])
@@ -229,6 +229,7 @@ h2 { color: var(--fg); font-size: 14px; font-weight: 600; } h3 { color: var(--fg
 .refresh-button { display: inline-flex; align-items: center; gap: 7px; background: var(--bg-card); color: var(--fg-muted); border: 1px solid var(--border); border-radius: var(--radius-sm); font-family: var(--font); font-size: 10px; cursor: pointer; padding: 7px 10px; transition: color var(--transition), border-color var(--transition); }
 .refresh-button:hover:not(:disabled) { color: var(--accent); border-color: var(--accent-border); } .refresh-button:disabled { opacity: .5; cursor: wait; }
 .refresh-button:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.storage-grid.single-panel { grid-template-columns: minmax(0, 1fr); }
 .storage-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
 .storage-panel, .cooling-panel { min-width: 0; background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-card); }
 .panel-header { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
@@ -278,12 +279,12 @@ summary { cursor: pointer; padding: 11px 0; color: var(--fg-dim); font-size: 9px
 .sensor-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 12px; margin-top: 14px; }
 .sensor-chip { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; min-width: 0; } .sensor-chip-heading { display: flex; justify-content: space-between; gap: 10px; font-size: 10px; color: var(--fg-muted); margin-bottom: 7px; } .sensor-chip-heading strong { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .sensor-chip-heading small { color: var(--fg-dim); font-size: 9px; }
 .sensor-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 0; color: var(--fg-muted); font-size: 10px; } .sensor-row + .sensor-row { border-top: 1px solid var(--border); } .sensor-row strong { color: var(--fg); font-size: 14px; font-weight: 500; text-align: right; } .sensor-row strong.danger-text { color: var(--danger); } .sensor-row small { font-size: 9px; color: var(--fg-dim); font-weight: 400; } .sensor-row > span { min-width: 0; overflow-wrap: anywhere; } .sensor-row > span small { display: block; margin-top: 4px; } .sensor-row .sensor-fault { display: block; color: var(--danger); margin-top: 4px; }
-.empty-state { padding: 22px 0; } .empty-state strong { color: var(--fg-muted); font-size: 11px; font-weight: 500; } .empty-state p { color: var(--fg-dim); font-size: 10px; line-height: 1.7; margin-top: 6px; max-width: 45ch; } .small-empty { font-size: 10px; color: var(--fg-dim); padding: 12px 0; }
+.small-empty { font-size: 10px; color: var(--fg-dim); padding: 12px 0; }
 .diagnostics { color: var(--warning); border-top: 1px solid var(--border); } .diagnostics summary { color: var(--warning); } .diagnostics p { color: var(--fg-muted); font-size: 10px; line-height: 1.6; padding: 0 0 8px; overflow-wrap: anywhere; }
 .notice { padding: 10px 12px; border-radius: var(--radius-sm); font-size: 11px; line-height: 1.6; } .error-notice { color: var(--danger); border: 1px solid color-mix(in srgb, var(--danger) 25%, var(--border)); background: var(--danger-dim); }
 .initial-state { border: 1px dashed var(--border); border-radius: var(--radius); padding: 24px; color: var(--fg-dim); font-size: 11px; text-align: center; }
 .spinning { animation: nas-spin 1s linear infinite; } @keyframes nas-spin { to { transform: rotate(360deg); } }
 @media (max-width: 850px) { .storage-grid { grid-template-columns: 1fr; } .updated-at { display: none; } }
-@media (max-width: 480px) { .overview-header { align-items: flex-start; } .subtitle { font-size: 9px; max-width: 25ch; line-height: 1.5; } .panel-header { padding: 12px; } .panel-body { padding: 0 12px; } .array-stats { gap: 8px; } .array-stats dd { font-size: 14px; } .array-stats dt { font-size: 8px; } .allocation-caption strong { font-size: 15px; } .allocation-caption strong small { display: block; margin-top: 4px; } .cooling-panel { padding: 12px; } .cooling-empty { display: none; } .allocation-hint { max-width: 38ch; } }
+@media (max-width: 480px) { .overview-header { align-items: flex-start; } .subtitle { font-size: 9px; max-width: 25ch; line-height: 1.5; } .panel-header { padding: 12px; } .panel-body { padding: 0 12px; } .array-stats { gap: 8px; } .array-stats dd { font-size: 14px; } .array-stats dt { font-size: 8px; } .allocation-caption strong { font-size: 15px; } .allocation-caption strong small { display: block; margin-top: 4px; } .cooling-panel { padding: 12px; } .allocation-hint { max-width: 38ch; } }
 @media (prefers-reduced-motion: reduce) { .spinning { animation: none; } .progress-fill { transition: none; } }
 </style>

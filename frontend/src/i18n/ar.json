@@ -939,5 +939,17 @@
   "ui.file_image": "صورة",
   "ui.file_video": "فيديو",
   "ui.file_audio": "صوت",
-  "ui.file_text": "نص / كود"
+  "ui.file_text": "نص / كود",
+  "ui.remove_site": "إزالة الموقع",
+  "ui.remove_site_confirmation": "هل تريد إزالة «{name}» من CarbonPanel؟ سيُزال إدخال الموقع من اللوحة فقط.",
+  "ui.failed_to_remove_site": "تعذرت إزالة الموقع.",
+  "ui.bind_scope": "نطاق الربط",
+  "ui.network_bound": "مرتبط بالشبكة",
+  "ui.local_only": "محلي فقط",
+  "ui.bound_addresses": "عناوين الاستماع",
+  "ui.filter_apps_by_address": "ابحث عن المنافذ أو العمليات أو العناوين",
+  "ui.common_port_use": "الاستخدام الشائع للمنفذ",
+  "ui.disk_unmounted": "لا يوجد نظام ملفات محمّل",
+  "ui.smart_scan_failed": "فشل فحص SMART.",
+  "ui.none": "لا شيء"
 }

@@ -21,14 +21,18 @@
           placeholder="/var/log/..."
           @keydown.enter="reconnect"
         />
+        <button v-if="sourceError" class="hdr-btn" @click="reconnect">{{ t('common.refresh') }}</button>
         <button class="hdr-btn" @click="paused = !paused">{{ paused ? t('logs.resume') : t('logs.pause') }}</button>
         <button class="hdr-btn" @click="lines = []">{{ t('logs.clear') }}</button>
       </div>
     </div>
 
+    <p v-if="sourceError" class="source-error" role="alert">{{ sourceError }}</p>
     <div ref="termEl" class="terminal">
       <div v-for="(line, i) in lines" :key="i" class="log-line" :class="lineClass(line)">{{ line }}</div>
-      <div v-if="!lines.length" class="empty-hint">{{ t('common.loading') }}</div>
+      <div v-if="!lines.length && !sourceError" class="empty-hint">
+        {{ wsState === 'connected' ? t('common.noData') : t(`logs.${wsState}`) }}
+      </div>
     </div>
   </div>
 </template>
@@ -39,16 +43,17 @@ import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
 
-const sourcesMap: Record<string, string> = {
+const sourcesMap = computed(() => ({
   journalctl: t('logs.sources.journalctl'),
   syslog:     t('logs.sources.syslog'),
   auth:       t('logs.sources.auth'),
   kern:       t('logs.sources.kern'),
-}
+}))
 
 const selectedSource = ref('journalctl')
 const customPath = ref('')
 const lines = ref<string[]>([])
+const sourceError = ref('')
 const paused = ref(false)
 const wsState = ref<'connecting' | 'connected' | 'disconnected'>('connecting')
 const termEl = ref<HTMLElement | null>(null)
@@ -57,7 +62,7 @@ let ws: WebSocket | null = null
 let reconnectTimer: ReturnType<typeof setTimeout> | null = null
 
 const activeSource = computed(() =>
-  selectedSource.value === '__custom' ? customPath.value : selectedSource.value,
+  selectedSource.value === '__custom' ? customPath.value.trim() : selectedSource.value,
 )
 
 function buildUrl(): string {
@@ -67,20 +72,26 @@ function buildUrl(): string {
 
 function connect() {
   if (ws) { ws.onclose = null; ws.close() }
+  if (!activeSource.value) {
+    wsState.value = 'disconnected'
+    return
+  }
   wsState.value = 'connecting'
   ws = new WebSocket(buildUrl())
 
   ws.onopen = () => { wsState.value = 'connected' }
-  ws.onclose = () => {
+  ws.onclose = (event) => {
     wsState.value = 'disconnected'
-    reconnectTimer = setTimeout(connect, 3000)
+    if (!sourceError.value && event.code !== 4001 && event.code !== 4003) {
+      reconnectTimer = setTimeout(connect, 3000)
+    }
   }
   ws.onerror = () => { wsState.value = 'disconnected' }
   ws.onmessage = (ev) => {
-    if (paused.value) return
     try {
       const msg = JSON.parse(ev.data as string)
-      if (msg.type === 'line') {
+      if (msg.type === 'error') sourceError.value = msg.msg
+      if (msg.type === 'line' && !paused.value) {
         lines.value.push(msg.text)
         if (lines.value.length > 2000) lines.value.splice(0, 500)
         nextTick(() => {
@@ -94,6 +105,7 @@ function connect() {
 function reconnect() {
   if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null }
   lines.value = []
+  sourceError.value = ''
   connect()
 }
 
@@ -123,6 +135,7 @@ onUnmounted(() => {
 .dot-off  { background: var(--fg-dim); animation: blink 1.2s ease infinite; }
 @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
 
+.source-error { color: var(--danger); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .header-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .source-select {
   background: var(--bg-input); border: 1px solid var(--border); color: var(--fg);
@@ -156,7 +169,8 @@ onUnmounted(() => {
 @media (max-width: 640px) {
   .logs-page { padding: 12px; gap: 10px; }
   .page-header { flex-direction: column; gap: 10px; }
-  .header-actions { width: 100%; flex-wrap: wrap; }
+  .source-error { color: var(--danger); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.header-actions { width: 100%; flex-wrap: wrap; }
   .source-select { flex: 1; min-width: 0; }
   .custom-input { width: 100%; }
   .hdr-btn { flex: 1; }

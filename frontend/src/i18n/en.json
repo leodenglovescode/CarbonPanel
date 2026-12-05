@@ -939,5 +939,17 @@
   "ui.file_image": "Image",
   "ui.file_video": "Video",
   "ui.file_audio": "Audio",
-  "ui.file_text": "Text / code"
+  "ui.file_text": "Text / code",
+  "ui.remove_site": "Remove site",
+  "ui.remove_site_confirmation": "Remove “{name}” from CarbonPanel? This only removes its panel entry.",
+  "ui.failed_to_remove_site": "Could not remove the site.",
+  "ui.bind_scope": "Binding scope",
+  "ui.network_bound": "Network-bound",
+  "ui.local_only": "Local only",
+  "ui.bound_addresses": "Listening addresses",
+  "ui.filter_apps_by_address": "Search ports, processes, or addresses",
+  "ui.common_port_use": "Common port use",
+  "ui.disk_unmounted": "No filesystem mounted",
+  "ui.smart_scan_failed": "SMART scan failed.",
+  "ui.none": "None"
 }

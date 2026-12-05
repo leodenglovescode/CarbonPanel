@@ -939,5 +939,17 @@
   "ui.file_image": "Imagen",
   "ui.file_video": "Vídeo",
   "ui.file_audio": "Audio",
-  "ui.file_text": "Texto / código"
+  "ui.file_text": "Texto / código",
+  "ui.remove_site": "Quitar sitio",
+  "ui.remove_site_confirmation": "¿Quitar «{name}» de CarbonPanel? Solo se quitará su entrada del panel.",
+  "ui.failed_to_remove_site": "No se pudo quitar el sitio.",
+  "ui.bind_scope": "Ámbito de escucha",
+  "ui.network_bound": "En la red",
+  "ui.local_only": "Solo local",
+  "ui.bound_addresses": "Direcciones de escucha",
+  "ui.filter_apps_by_address": "Buscar puertos, procesos o direcciones",
+  "ui.common_port_use": "Uso habitual del puerto",
+  "ui.disk_unmounted": "Sin sistema de archivos montado",
+  "ui.smart_scan_failed": "Falló el análisis SMART.",
+  "ui.none": "Ninguno"
 }

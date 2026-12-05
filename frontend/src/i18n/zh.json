@@ -939,5 +939,17 @@
   "ui.file_image": "图片",
   "ui.file_video": "视频",
   "ui.file_audio": "音频",
-  "ui.file_text": "文本 / 代码"
+  "ui.file_text": "文本 / 代码",
+  "ui.remove_site": "移除站点",
+  "ui.remove_site_confirmation": "从 CarbonPanel 移除“{name}”？此操作仅移除面板中的记录。",
+  "ui.failed_to_remove_site": "无法移除站点。",
+  "ui.bind_scope": "绑定范围",
+  "ui.network_bound": "绑定到网络",
+  "ui.local_only": "仅本地",
+  "ui.bound_addresses": "监听地址",
+  "ui.filter_apps_by_address": "搜索端口、进程或地址",
+  "ui.common_port_use": "端口常见用途",
+  "ui.disk_unmounted": "未挂载文件系统",
+  "ui.smart_scan_failed": "SMART 扫描失败。",
+  "ui.none": "无"
 }

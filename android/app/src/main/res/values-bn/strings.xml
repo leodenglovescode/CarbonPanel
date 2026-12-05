@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">SIGTERM নম্বরে %1$s নম্বরে PID %2$s?</string>
     <string name="ui_fmt_kill_port_process">%1$s (PID %2$s) পোর্ট %3$s উপর শ্রবণ হত্যা?</string>
     <string name="ui_fmt_delete_job">\"%1$s\" মুছে ফেলুন? এটি ক্রনটাব থেকে সরিয়ে দেয়।</string>
+    <string name="remove_site">সাইট সরান</string>
+    <string name="remove_site_confirmation">CarbonPanel থেকে “%1$s” সরাবেন? শুধু প্যানেলের এন্ট্রিটি সরানো হবে।</string>
+    <string name="remove_site_failed">সাইটটি সরানো যায়নি।</string>
+    <string name="network_bound">নেটওয়ার্কে বাঁধা</string>
+    <string name="local_only">শুধু লোকাল</string>
+    <string name="filter_apps_by_address">পোর্ট, প্রসেস বা ঠিকানা খুঁজুন</string>
+    <string name="disk_unmounted">কোনো ফাইল সিস্টেম মাউন্ট করা নেই</string>
+    <string name="ui_all">সবই</string>
 </resources>

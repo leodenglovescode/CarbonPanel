@@ -71,6 +71,7 @@ fun localizeUiText(text: String): String =
 fun Context.localizeUiText(text: String): String = uiStrings[text]?.let { getString(it) } ?: text
 
 private val uiStrings = mapOf(
+    "All" to R.string.ui_all,
     "Accent" to R.string.ui_accent,
     "Account" to R.string.ui_account,
     "Add" to R.string.ui_add,

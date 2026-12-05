@@ -939,5 +939,17 @@
   "ui.file_image": "ছবি",
   "ui.file_video": "ভিডিও",
   "ui.file_audio": "অডিও",
-  "ui.file_text": "টেক্সট / কোড"
+  "ui.file_text": "টেক্সট / কোড",
+  "ui.remove_site": "সাইট সরান",
+  "ui.remove_site_confirmation": "CarbonPanel থেকে “{name}” সরাবেন? শুধু প্যানেলের এন্ট্রিটি সরানো হবে।",
+  "ui.failed_to_remove_site": "সাইটটি সরানো যায়নি।",
+  "ui.bind_scope": "বাইন্ডিংয়ের পরিসর",
+  "ui.network_bound": "নেটওয়ার্কে বাঁধা",
+  "ui.local_only": "শুধু লোকাল",
+  "ui.bound_addresses": "লিসেনিং ঠিকানা",
+  "ui.filter_apps_by_address": "পোর্ট, প্রসেস বা ঠিকানা খুঁজুন",
+  "ui.common_port_use": "পোর্টের প্রচলিত ব্যবহার",
+  "ui.disk_unmounted": "কোনো ফাইল সিস্টেম মাউন্ট করা নেই",
+  "ui.smart_scan_failed": "SMART স্ক্যান ব্যর্থ হয়েছে।",
+  "ui.none": "কিছু নেই"
 }

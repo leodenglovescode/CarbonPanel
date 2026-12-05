@@ -135,7 +135,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onUnmounted } from 'vue'
 import { useSitesStore } from '@/stores/sites'
 import SiteCard from '@/components/sites/SiteCard.vue'
 import BaseModal from '@/components/ui/BaseModal.vue'
@@ -148,7 +148,14 @@ const { t } = useLocaleStore()
 
 const store = useSitesStore()
 
-onMounted(() => store.fetchSites())
+let siteRefresh: ReturnType<typeof setInterval> | undefined
+onMounted(() => {
+  void store.fetchSites()
+  siteRefresh = setInterval(() => {
+    if (!document.hidden && !store.loading && !store.error) void store.fetchSites(true)
+  }, 30_000)
+})
+onUnmounted(() => clearInterval(siteRefresh))
 
 const showForm = ref(false)
 const submitting = ref(false)

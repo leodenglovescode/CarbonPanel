@@ -369,4 +369,12 @@
     <string name="ui_fmt_terminate_process">أرسل SIGTERM إلى %1$s (PID %2$s)?</string>
     <string name="ui_fmt_kill_port_process">قتل %1$s (PID %2$s) الاستماع على ميناء %3$s؟</string>
     <string name="ui_fmt_delete_job">إزالة \"%1$s\" ؟ هذا يزيلها من المكتب</string>
+    <string name="remove_site">إزالة الموقع</string>
+    <string name="remove_site_confirmation">هل تريد إزالة «%1$s» من CarbonPanel؟ سيُزال إدخال الموقع من اللوحة فقط.</string>
+    <string name="remove_site_failed">تعذرت إزالة الموقع.</string>
+    <string name="network_bound">مرتبط بالشبكة</string>
+    <string name="local_only">محلي فقط</string>
+    <string name="filter_apps_by_address">ابحث عن المنافذ أو العمليات أو العناوين</string>
+    <string name="disk_unmounted">لا يوجد نظام ملفات محمّل</string>
+    <string name="ui_all">كل شيء</string>
 </resources>

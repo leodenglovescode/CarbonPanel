@@ -349,7 +349,7 @@ private fun MainScaffold(
             ) { key ->
                 when {
                     openSiteId != null && key == openSiteId ->
-                        SiteDetailScreen(viewModel, openSiteId!!)
+                        SiteDetailScreen(viewModel, key) { if (openSiteId == key) openSiteId = null }
                     else -> when (Dest.byRoute(key)) {
                         Dest.Dashboard -> DashboardScreen(viewModel)
                         Dest.Docker -> DockerScreen(viewModel)

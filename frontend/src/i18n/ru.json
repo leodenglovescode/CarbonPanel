@@ -939,5 +939,17 @@
   "ui.file_image": "Изображение",
   "ui.file_video": "Видео",
   "ui.file_audio": "Аудио",
-  "ui.file_text": "Текст / код"
+  "ui.file_text": "Текст / код",
+  "ui.remove_site": "Убрать сайт",
+  "ui.remove_site_confirmation": "Убрать «{name}» из CarbonPanel? Будет удалена только запись в панели.",
+  "ui.failed_to_remove_site": "Не удалось убрать сайт.",
+  "ui.bind_scope": "Область привязки",
+  "ui.network_bound": "Привязан к сети",
+  "ui.local_only": "Только локально",
+  "ui.bound_addresses": "Адреса прослушивания",
+  "ui.filter_apps_by_address": "Поиск портов, процессов или адресов",
+  "ui.common_port_use": "Обычное назначение порта",
+  "ui.disk_unmounted": "Файловая система не смонтирована",
+  "ui.smart_scan_failed": "Ошибка проверки SMART.",
+  "ui.none": "Нет"
 }
