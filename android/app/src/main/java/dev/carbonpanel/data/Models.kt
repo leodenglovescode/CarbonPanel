@@ -248,10 +248,14 @@ data class SmartResult(
     val firmware: String = "",
     val health: String = "",
     val temperature_c: Int? = null,
-    val power_on_hours: Int? = null,
-    val reallocated_sectors: Int? = null,
-    val pending_sectors: Int? = null,
-    val uncorrectable_errors: Int? = null,
+    @Serializable(with = SmartPowerOnHoursSerializer::class)
+    val power_on_hours: Long? = null,
+    @Serializable(with = SmartCounterSerializer::class)
+    val reallocated_sectors: Long? = null,
+    @Serializable(with = SmartCounterSerializer::class)
+    val pending_sectors: Long? = null,
+    @Serializable(with = SmartCounterSerializer::class)
+    val uncorrectable_errors: Long? = null,
     val last_checked: String = "",
     val error: String? = null,
 ) {

@@ -79,6 +79,29 @@ def test_hdd_warns_on_reallocated_sectors_without_health_percentage():
     assert result.health_assessment == "Warning"
 
 
+@pytest.mark.parametrize(
+    ("normalized", "name", "raw", "formatted", "expected"),
+    [
+        (3484, "Power_On_Hours_and_Msec", 162740605816220, "3484h+00m+37.891s", 3484),
+        (0, "Power_On_Hours_and_Msec", 162740605816220, "3484h+00m+37.891s", 0),
+        (None, "Power_On_Hours", 162740605816220, "162740605816220", None),
+        (None, "Power_On_Hours", 120, "2h+00m", None),
+        (None, "Power_On_Minutes", 120, "120", None),
+        (None, "Power_On_Hours", 3484, "3484", 3484),
+    ],
+)
+def test_ata_power_on_time_prefers_normalized_hours(normalized, name, raw, formatted, expected):
+    attribute = _attr(9, raw)
+    attribute["name"] = name
+    attribute["raw"]["string"] = formatted
+    result = _parse_json({
+        "power_on_time": {"hours": normalized},
+        "ata_smart_attributes": {"table": [attribute]},
+    }, "/dev/sda")
+
+    assert result.power_on_hours == expected
+
+
 def test_hdd_reports_each_sector_counter():
     result = _parse_json(
         {

@@ -19,6 +19,8 @@ _SCAN_INTERVAL = 86_400  # 24 hours
 _RETRY_INTERVAL = 300  # retry transient errors and detect hot-plugged drives
 _SMART_HELPER = Path("/usr/local/libexec/carbonpanel-smart")
 _DEVICE_NAMES = re.compile(r"(?:sd[a-z]+|hd[a-z]+|nvme[0-9]+n[0-9]+|mmcblk[0-9]+)")
+# Match smartctl's bound for normalized ATA hours and discard packed counters.
+_MAX_POWER_ON_HOURS = 0xFF_FFFF
 
 # NVMe does not expose the manufacturer's rated TBW through SMART. Keep this
 # catalogue explicit and model-specific so a value is never guessed from
@@ -154,7 +156,6 @@ def _parse_json(
 
     if isinstance(nvme, dict):
         result.critical_warning = _int_value(nvme.get("critical_warning"))
-        result.power_on_hours = _int_value(nvme.get("power_on_hours"))
         result.power_cycle_count = _int_value(nvme.get("power_cycles"))
         result.unsafe_shutdowns = _int_value(nvme.get("unsafe_shutdowns"))
         result.media_errors = _int_value(nvme.get("media_errors"))
@@ -214,8 +215,21 @@ def _parse_json(
         for a in attrs_table
         if isinstance(a, dict) and a.get("id") is not None
     }
-    if 9 in attrs:
-        result.power_on_hours = _raw_int(attrs[9])
+    # smartctl interprets the drive-specific units and packed fields before
+    # writing power_on_time.hours. Attribute 9's raw value can include more
+    # than hours or be measured in another unit.
+    hours = _nested_int(data, "power_on_time", "hours")
+    if hours is None:
+        if isinstance(nvme, dict):
+            hours = _int_value(nvme.get("power_on_hours"))
+        elif (attribute := attrs.get(9)) and attribute.get("name") in (None, "Power_On_Hours"):
+            raw = attribute.get("raw")
+            if isinstance(raw, dict):
+                formatted = raw.get("string")
+                if formatted is None or str(formatted).isdecimal():
+                    hours = _raw_int(attribute)
+    if hours is not None and 0 <= hours <= _MAX_POWER_ON_HOURS:
+        result.power_on_hours = hours
     if 12 in attrs:
         result.power_cycle_count = _raw_int(attrs[12])
     if 4 in attrs:
