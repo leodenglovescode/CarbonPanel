@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">Поиск портов, процессов или адресов</string>
     <string name="disk_unmounted">Файловая система не смонтирована</string>
     <string name="ui_all">Все это</string>
+    <string name="ui_system_filesystem">Системная файловая система</string>
+    <string name="ui_fmt_storage_used_of_total">Занято %1$s из %2$s</string>
+    <string name="ui_paste_full_pairing_code">Скопируйте полный код сопряжения из раздела «Сопряжённые устройства» и вставьте его в приложение.</string>
 </resources>

@@ -1,6 +1,11 @@
 <template>
   <div ref="wrapEl" class="ring-wrap" :style="{ width: size + 'px', height: size + 'px' }">
-    <Doughnut :data="chartData" :options="chartOptions" :plugins="[centerLabelPlugin]" />
+    <Doughnut
+      :data="chartData"
+      :options="chartOptions"
+      :plugins="[centerLabelPlugin]"
+      :aria-label="label ? `${label}: ${value.toFixed(1)}%` : undefined"
+    />
   </div>
 </template>
 

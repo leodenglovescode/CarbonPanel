@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "Code expired. Generate a new one to try again.",
   "ui.waiting_for_a_device_to_scan": "Waiting for a device to scan…",
   "ui.can_t_scan_type_this_code_in_the_app": "Can't scan? Type this code in the app",
+  "ui.paste_full_pairing_code": "Copy the full pairing code from Paired Devices and paste it into the app.",
   "ui.outbound_proxy": "Outbound Proxy",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "Route update checks through an HTTP or SOCKS5 proxy (e.g. Clash on 7890). Useful if GitHub is blocked on your network.",
   "ui.enable_proxy": "Enable proxy",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "Common port use",
   "ui.disk_unmounted": "No filesystem mounted",
   "ui.smart_scan_failed": "SMART scan failed.",
-  "ui.none": "None"
+  "ui.none": "None",
+  "ui.logical_cpus": "Logical CPUs: {count}",
+  "ui.last_sample": "Last sample",
+  "ui.memory_available": "Available",
+  "ui.system_filesystem": "System filesystem",
+  "ui.storage_used_of_total": "{used} used of {total}"
 }

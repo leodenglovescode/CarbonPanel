@@ -1136,9 +1136,22 @@
                     <span class="pair-timer-text">{{ pairCountdown }}s</span>
                   </div>
 
-                  <div v-if="pairStatus !== 'claimed'" class="pair-manual">
-                    <span class="pair-manual-label">{{ t('ui.can_t_scan_type_this_code_in_the_app') }}</span>
-                    <code class="pair-code">{{ pairing.code }}</code>
+                  <div v-if="pairStatus === 'pending'" class="pair-manual">
+                    <label v-if="pairing.manual_payload" class="pair-manual-label">
+                      {{ t('ui.paste_full_pairing_code') }}
+                      <input
+                        class="pair-code pair-paste"
+                        :value="pairing.manual_payload"
+                        readonly
+                        spellcheck="false"
+                        autocomplete="off"
+                        @focus="selectPairingText"
+                      />
+                    </label>
+                    <template v-else-if="!pairing.certificate_fingerprint">
+                      <span class="pair-manual-label">{{ t('ui.can_t_scan_type_this_code_in_the_app') }}</span>
+                      <code class="pair-code">{{ pairing.code }}</code>
+                    </template>
                   </div>
                 </div>
               </div>
@@ -2189,6 +2202,10 @@ const pairedName = ref<string | null>(null)
 const pairCountdown = ref(0)
 let pairPoll: ReturnType<typeof setInterval> | null = null
 let pairTick: ReturnType<typeof setInterval> | null = null
+
+function selectPairingText(event: FocusEvent) {
+  if (event.target instanceof HTMLInputElement) event.target.select()
+}
 
 const pairedCount = computed(() => devices.value.filter(d => d.kind === 'android').length)
 
@@ -3307,6 +3324,7 @@ onMounted(async () => {
   text-align: center;
   user-select: all;   /* one click selects the whole code for copying */
 }
+.pair-paste { display: block; width: 100%; margin-top: 5px; font-size: 12px; letter-spacing: normal; text-align: start; }
 
 @media (max-width: 560px) {
   .pair-panel { flex-direction: column; }

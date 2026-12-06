@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">পোর্ট, প্রসেস বা ঠিকানা খুঁজুন</string>
     <string name="disk_unmounted">কোনো ফাইল সিস্টেম মাউন্ট করা নেই</string>
     <string name="ui_all">সবই</string>
+    <string name="ui_system_filesystem">সিস্টেমের ফাইল সিস্টেম</string>
+    <string name="ui_fmt_storage_used_of_total">%2$s এর মধ্যে %1$s ব্যবহৃত</string>
+    <string name="ui_paste_full_pairing_code">জোড়া ডিভাইস থেকে সম্পূর্ণ পেয়ারিং কোড কপি করে অ্যাপে পেস্ট করুন।</string>
 </resources>

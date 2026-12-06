@@ -475,6 +475,7 @@ export interface PairingStart {
   selected: string[]
   certificate_fingerprint: string | null
   qr_png_b64: string
+  manual_payload?: string
 }
 
 export interface PairingStatus {

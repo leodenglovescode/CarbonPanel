@@ -39,13 +39,13 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
         _state.value = PairState.Idle
     }
 
-    /** Handle a scanned QR payload, or a manually typed code plus URL. */
+    /** Pair with the same payload whether it was scanned or pasted. */
     fun pairFromQr(raw: String) {
         if (_state.value is PairState.Working) return
         val payload = runCatching { json.decodeFromString<QrPayload>(raw) }.getOrNull()
         if (payload == null) {
             _state.value = PairState.Failed(
-                "That QR code isn't a CarbonPanel pairing code."
+                "Invalid pairing code format. Check the code or scan a new QR."
             )
             return
         }
@@ -60,12 +60,17 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pairManually(baseUrl: String, code: String) {
         if (_state.value is PairState.Working) return
+        val enteredCode = code.trim()
+        if (enteredCode.startsWith('{')) {
+            pairFromQr(enteredCode)
+            return
+        }
         val url = baseUrl.trim().trimEnd('/')
         if (!ApiClient.isPermittedEndpoint(url)) {
             _state.value = PairState.Failed("Address must be a valid https:// URL")
             return
         }
-        pair(listOf(url), code.trim().uppercase(), null, null, emptyList())
+        pair(listOf(url), enteredCode.uppercase(), null, null, emptyList(), usingShortCode = true)
     }
 
     private fun pair(
@@ -74,6 +79,7 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
         serverName: String?,
         certificateFingerprint: String?,
         pinnedHosts: List<String>,
+        usingShortCode: Boolean = false,
     ) {
         if (endpoints.isEmpty()) {
             _state.value = PairState.Failed("The pairing code contains no server address.")
@@ -157,7 +163,7 @@ class PairingViewModel(app: Application) : AndroidViewModel(app) {
                     return@launch
                 }
                 val error = result?.exceptionOrNull()
-                val detail = error?.let(::pairingError) ?: "Connection timed out."
+                val detail = error?.let { pairingError(it, usingShortCode) } ?: "Connection timed out."
                 failures += "$url\n$detail"
                 // These responses establish contact with the server; trying
                 // other addresses cannot make an expired or rate-limited code work.

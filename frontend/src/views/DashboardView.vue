@@ -89,7 +89,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, watch, watchEffect } from 'vue'
 import CpuWidget from '@/components/widgets/CpuWidget.vue'
 import RamWidget from '@/components/widgets/RamWidget.vue'
 import GpuWidget from '@/components/widgets/GpuWidget.vue'
@@ -117,22 +117,25 @@ onMounted(async () => {
   layoutStore.loadRemote()
   try {
     const { data } = await metricsApi.history()
-    historyPoints.value = data
+    const points = new Map([...data, ...historyPoints.value].map(point => [point.ts, point]))
+    historyPoints.value = [...points.values()].sort((a, b) => a.ts - b.ts).slice(-300)
   } catch { /* ignore */ }
 })
 
-metrics.$subscribe(() => {
-  if (!metrics.latest) return
-  historyPoints.value.push({
-    ts: metrics.latest.ts,
-    cpu: metrics.latest.cpu.aggregate,
-    mem: metrics.latest.memory.percent,
-    gpu: metrics.latest.gpu.available && metrics.latest.gpu.devices.length
-      ? metrics.latest.gpu.devices[0].utilization_percent
+watch(() => metrics.latest, snapshot => {
+  if (!snapshot) return
+  const history = historyPoints.value
+  if (history.length && history[history.length - 1].ts >= snapshot.ts) return
+  history.push({
+    ts: snapshot.ts,
+    cpu: snapshot.cpu.aggregate,
+    mem: snapshot.memory.percent,
+    gpu: snapshot.gpu.available && snapshot.gpu.devices.length
+      ? snapshot.gpu.devices[0].utilization_percent
       : null,
   })
-  if (historyPoints.value.length > 300) historyPoints.value.splice(0, 50)
-})
+  if (history.length > 300) history.shift()
+}, { immediate: true })
 
 function onSortChange(sort: 'cpu' | 'memory') {
   sendPrefs(sort, metrics.processLimit)
@@ -383,7 +386,6 @@ onUnmounted(() => {
 })
 
 // Attach/detach ResizeObserver when edit-grid mounts
-import { watchEffect } from 'vue'
 import { useLocaleStore } from '@/stores/locale'
 
 const locale = useLocaleStore()
@@ -421,7 +423,7 @@ const eligibleWidgets = computed(() => {
     { id: 'cpu'       as WidgetId, comp: CpuWidget,         props: { cpu: m.cpu, history: metrics.cpuHistory },                                              show: true },
     { id: 'ram'       as WidgetId, comp: RamWidget,         props: { mem: m.memory, history: metrics.memHistory },                                           show: true },
     { id: 'gpu'       as WidgetId, comp: GpuWidget,         props: { gpu: m.gpu, history: metrics.gpuHistory },                                              show: m.gpu.available },
-    { id: 'system'    as WidgetId, comp: SystemWidget,      props: { system: m.system, cpu: m.cpu },                                                         show: true },
+    { id: 'system'    as WidgetId, comp: SystemWidget,      props: { system: m.system, sampleTs: m.ts },                                                         show: true },
     { id: 'disk'      as WidgetId, comp: DiskWidget,        props: { disks: m.disks },                                                                       show: true },
     { id: 'network'   as WidgetId, comp: NetworkWidget,     props: { network: m.network, rxHistory: metrics.netRxHistory, txHistory: metrics.netTxHistory },  show: true },
     { id: 'cpuTemp'   as WidgetId, comp: CpuTempWidget,     props: { temps: m.cpu.temps },                                                                   show: m.cpu.temps.length > 0 },

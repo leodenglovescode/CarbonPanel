@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">搜索端口、进程或地址</string>
     <string name="disk_unmounted">未挂载文件系统</string>
     <string name="ui_all">所有的</string>
+    <string name="ui_system_filesystem">系统文件系统</string>
+    <string name="ui_fmt_storage_used_of_total">已用 %1$s，总容量 %2$s</string>
+    <string name="ui_paste_full_pairing_code">从「已配对设备」复制完整配对码，然后粘贴到应用中。</string>
 </resources>

@@ -90,7 +90,7 @@ class PinnedTrustManager(
         }
 
         // No out-of-band pin exists: only a normal publicly trusted chain is
-        // acceptable. Self-signed certificates must be paired by scanning QR.
+        // acceptable. Self-signed certificates need a pin from the pairing payload.
         systemCheck()
     }
 

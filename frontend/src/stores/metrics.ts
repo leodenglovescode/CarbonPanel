@@ -19,7 +19,7 @@ export const useMetricsStore = defineStore('metrics', () => {
 
   const cpuHistory = ref<number[]>([])
   const memHistory = ref<number[]>([])
-  const gpuHistory = ref<number[]>([])
+  const gpuHistory = ref<Record<number, number[]>>({})
   const netRxHistory = ref<Record<string, number[]>>({})
   const netTxHistory = ref<Record<string, number[]>>({})
 
@@ -37,13 +37,19 @@ export const useMetricsStore = defineStore('metrics', () => {
   }
 
   function handleSnapshot(snapshot: MetricsSnapshot) {
+    const previous = latest.value
     latest.value = snapshot
+    if (previous?.ts === snapshot.ts) return
+
     cpuHistory.value = pushRing(cpuHistory.value, snapshot.cpu.aggregate)
     memHistory.value = pushRing(memHistory.value, snapshot.memory.percent)
 
-    if (snapshot.gpu.available && snapshot.gpu.devices.length > 0) {
-      gpuHistory.value = pushRing(gpuHistory.value, snapshot.gpu.devices[0].utilization_percent)
-    }
+    const devices = snapshot.gpu.available ? snapshot.gpu.devices : []
+    gpuHistory.value = Object.fromEntries(devices.map(device => {
+      const oldDevice = previous?.gpu.devices.find(item => item.index === device.index)
+      const history = oldDevice?.name === device.name ? gpuHistory.value[device.index] ?? [] : []
+      return [device.index, pushRing(history, device.utilization_percent)]
+    }))
 
     for (const iface of snapshot.network) {
       if (!netRxHistory.value[iface.interface]) netRxHistory.value[iface.interface] = []

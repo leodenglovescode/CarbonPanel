@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">ابحث عن المنافذ أو العمليات أو العناوين</string>
     <string name="disk_unmounted">لا يوجد نظام ملفات محمّل</string>
     <string name="ui_all">كل شيء</string>
+    <string name="ui_system_filesystem">نظام ملفات النظام</string>
+    <string name="ui_fmt_storage_used_of_total">المستخدم %1$s من %2$s</string>
+    <string name="ui_paste_full_pairing_code">انسخ رمز الاقتران الكامل من الأجهزة المقترنة والصقه في التطبيق.</string>
 </resources>

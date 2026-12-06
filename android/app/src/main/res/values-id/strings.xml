@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">Cari port, proses, atau alamat</string>
     <string name="disk_unmounted">Tidak ada sistem berkas yang terpasang</string>
     <string name="ui_all">Semuanya</string>
+    <string name="ui_system_filesystem">Sistem berkas sistem</string>
+    <string name="ui_fmt_storage_used_of_total">%1$s terpakai dari %2$s</string>
+    <string name="ui_paste_full_pairing_code">Salin kode pemasangan lengkap dari Perangkat Terpasang dan tempelkan ke aplikasi.</string>
 </resources>

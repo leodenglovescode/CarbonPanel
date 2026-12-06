@@ -11,16 +11,9 @@
       <span v-if="system" class="host">{{ system.hostname }}</span>
     </div>
 
-    <div class="header-center">
-      <span v-if="system" class="uptime">{{ t('ui.up') }} {{ formatUptime(system.uptime_seconds) }}</span>
-      <span v-if="loadAvg" class="load">
-        {{ t('ui.load') }} <span class="mono">{{ loadAvg[0].toFixed(2) }}</span>
-        <span class="text-muted"> / {{ loadAvg[1].toFixed(2) }} / {{ loadAvg[2].toFixed(2) }}</span>
-      </span>
-    </div>
-
-    <div class="header-right">
-      <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? t('ui.live_metrics_connected') : t('ui.live_metrics_reconnecting_http_pages_may_still_be_available')" />
+    <div class="header-right" role="status">
+      <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" aria-hidden="true" />
+      <span>{{ connected ? t('common.live') : t('common.metricsReconnecting') }}</span>
     </div>
   </header>
 </template>
@@ -34,21 +27,12 @@ const { t } = useLocaleStore()
 
 defineProps<{
   system?: SystemMetrics
-  loadAvg?: number[]
   connected?: boolean
   menuOpen?: boolean
 }>()
 
 defineEmits<{ menu: [] }>()
 
-function formatUptime(seconds: number): string {
-  const d = Math.floor(seconds / 86400)
-  const h = Math.floor((seconds % 86400) / 3600)
-  const m = Math.floor((seconds % 3600) / 60)
-  if (d > 0) return `${d}d ${h}h ${m}m`
-  if (h > 0) return `${h}h ${m}m`
-  return `${m}m`
-}
 </script>
 
 <style scoped>
@@ -69,8 +53,7 @@ function formatUptime(seconds: number): string {
 }
 
 .header-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.header-right { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
-.header-center { display: flex; align-items: center; gap: 16px; flex-shrink: 0; }
+.header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--fg-muted); font-size: 10px; }
 
 .menu-btn {
   display: none;
@@ -91,7 +74,6 @@ function formatUptime(seconds: number): string {
   min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
 }
 
-.uptime, .load { font-size: 11px; color: var(--fg-muted); }
 
 .ws-dot {
   width: 7px; height: 7px;
@@ -108,6 +90,5 @@ function formatUptime(seconds: number): string {
 
 @media (max-width: 640px) {
   .menu-btn { display: flex; align-items: center; justify-content: center; }
-  .header-center { display: none; }
 }
 </style>

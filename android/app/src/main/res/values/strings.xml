@@ -383,4 +383,7 @@
     <string name="filter_apps_by_address">Search ports, processes, or addresses</string>
     <string name="disk_unmounted">No filesystem mounted</string>
     <string name="ui_all">All</string>
+    <string name="ui_system_filesystem">System filesystem</string>
+    <string name="ui_fmt_storage_used_of_total">%1$s used of %2$s</string>
+    <string name="ui_paste_full_pairing_code">Copy the full pairing code from Paired Devices and paste it into the app.</string>
 </resources>

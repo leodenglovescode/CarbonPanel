@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "Kode kadaluarsa, buat yang baru untuk dicoba lagi.",
   "ui.waiting_for_a_device_to_scan": "Menunggu perangkat untuk memindai...",
   "ui.can_t_scan_type_this_code_in_the_app": "Tidak bisa scan? Ketik kode ini di aplikasi",
+  "ui.paste_full_pairing_code": "Salin kode pemasangan lengkap dari Perangkat Terpasang dan tempelkan ke aplikasi.",
   "ui.outbound_proxy": "Outbound Proxy",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "Route update memeriksa melalui proxy HTTP atau SOCKS5 (misalnya Clash pada 7890). berguna jika GitHub diblokir di jaringan Anda.",
   "ui.enable_proxy": "Aktifkan proxy",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "Penggunaan umum port",
   "ui.disk_unmounted": "Tidak ada sistem berkas yang terpasang",
   "ui.smart_scan_failed": "Pemindaian SMART gagal.",
-  "ui.none": "Tidak ada"
+  "ui.none": "Tidak ada",
+  "ui.logical_cpus": "CPU logis: {count}",
+  "ui.last_sample": "Sampel terakhir",
+  "ui.memory_available": "Tersedia",
+  "ui.system_filesystem": "Sistem berkas sistem",
+  "ui.storage_used_of_total": "{used} terpakai dari {total}"
 }

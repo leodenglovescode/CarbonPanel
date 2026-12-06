@@ -47,6 +47,7 @@ import dev.carbonpanel.ui.components.LocalizedText as Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -234,34 +235,33 @@ fun PairingScreen(
             Text(if (showManual) "Hide manual entry" else "Enter code manually")
         }
 
+        val isFullCode = manualCode.trimStart().startsWith('{')
         AnimatedVisibility(visible = showManual) {
             PanelCard(Modifier.fillMaxWidth().padding(top = 12.dp), spacing = 10) {
-                MonoText(
-                    "For a publicly trusted HTTPS server. Self-signed certificates " +
-                        "must be paired by scanning the QR so the certificate pin is included.",
-                )
-                OutlinedTextField(
-                    value = manualUrl,
-                    onValueChange = { manualUrl = it },
-                    label = { Text("Server address") },
-                    placeholder = { Text("https://panel.example.com") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                MonoText(stringResource(R.string.ui_paste_full_pairing_code))
                 OutlinedTextField(
                     value = manualCode,
-                    onValueChange = { manualCode = it.uppercase() },
+                    onValueChange = { manualCode = it },
                     label = { Text("Pairing code") },
-                    placeholder = { Text("MKK3H5JCT9QW") },
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Characters,
                     ),
                     modifier = Modifier.fillMaxWidth(),
                 )
+                if (manualCode.isNotBlank() && !isFullCode) {
+                    OutlinedTextField(
+                        value = manualUrl,
+                        onValueChange = { manualUrl = it },
+                        label = { Text("Server address") },
+                        placeholder = { Text("https://panel.example.com") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
                 Button(
                     onClick = { viewModel.pairManually(manualUrl, manualCode) },
-                    enabled = manualUrl.isNotBlank() && manualCode.isNotBlank() &&
+                    enabled = manualCode.isNotBlank() && (isFullCode || manualUrl.isNotBlank()) &&
                         state !is PairState.Working,
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text("Pair") }

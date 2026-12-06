@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
 import dev.carbonpanel.ui.components.LocalizedText as Text
 import androidx.compose.material3.TextButton
@@ -27,8 +26,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dev.carbonpanel.data.DiskInfo
 import dev.carbonpanel.data.MetricsSnapshot
 import dev.carbonpanel.repo.PollState
+import dev.carbonpanel.ui.Load
 import dev.carbonpanel.ui.PanelViewModel
 import dev.carbonpanel.ui.components.*
 import dev.carbonpanel.ui.theme.Accent
@@ -37,7 +38,7 @@ import dev.carbonpanel.ui.theme.NumericStyle
 import dev.carbonpanel.ui.theme.Warning
 
 @Composable
-fun DashboardScreen(viewModel: PanelViewModel) {
+fun DashboardScreen(viewModel: PanelViewModel, onOpenStorage: () -> Unit) {
     val state by viewModel.metrics.collectAsStateWithLifecycle()
     val history by viewModel.history.collectAsStateWithLifecycle()
     val diskState by viewModel.disks.collectAsStateWithLifecycle()
@@ -66,54 +67,12 @@ fun DashboardScreen(viewModel: PanelViewModel) {
                 val snap = s.snapshot
                 item { HostHeader(snap, s.endpoint) }
                 item { CpuMemoryRow(snap) }
-                // GPU sits with the other live gauges, above the history chart —
-                // it's a current-state readout, not part of the trace.
                 snap.gpu?.takeIf { it.available }?.devices?.forEach { gpu ->
                     item { GpuCard(gpu) }
                 }
+                item { SystemFilesystemCard(diskState, onOpenStorage) }
                 if (history.size >= 2) item { HistoryCard(history) }
                 if (snap.network.isNotEmpty()) item { NetworkCard(snap) }
-
-                // Storage comes from /disks, not from the metrics snapshot.
-                // The snapshot's disk list is psutil.disk_partitions with no
-                // fstype and no is_virtual field, so snap and overlay mounts
-                // cannot be reliably identified in it — and this screen showing
-                // a different set of disks than the Storage screen is a bug in
-                // itself. Disks also change slowly, so fetching once on entry
-                // is cheaper than carrying them in every 0.4s poll.
-                val physical = diskState.dataOrNull
-                    ?.filterNot { it.is_virtual || isPseudoMount(it.mountpoint, it.device, it.fstype) }
-                    .orEmpty()
-                if (physical.isNotEmpty()) {
-                    item { SectionLabel("Physical disks") }
-                    items(physical, key = { it.mountpoint }) { disk ->
-                        PanelCard(spacing = 6) {
-                            Row(
-                                Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                            ) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        disk.mountpoint,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    MonoText("${disk.device} · ${disk.fstype}", maxLines = 1)
-                                }
-                                Text(
-                                    "%.0f%%".format(disk.usage_percent),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = usageColor(disk.usage_percent),
-                                )
-                            }
-                            Meter(disk.usage_percent)
-                            MonoText(
-                                "${formatGb(disk.used_gb)} of ${formatGb(disk.total_gb)}",
-                            )
-                        }
-                    }
-                }
             }
         }
     }
@@ -240,6 +199,48 @@ private fun BigMetricCard(
         )
         Meter(percent)
         MonoText(detail, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SystemFilesystemCard(
+    state: Load<List<DiskInfo>>,
+    onOpenStorage: () -> Unit,
+) {
+    val root = state.dataOrNull?.firstOrNull {
+        it.mounted && it.mountpoint == "/" && it.total_gb.isFinite() &&
+            it.total_gb > 0 && it.usage_percent.isFinite()
+    }
+    PanelCard(spacing = 6) {
+        Row(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            SectionLabel(stringResource(R.string.ui_system_filesystem), Modifier.weight(1f))
+            TextButton(onClick = onOpenStorage) { Text(stringResource(R.string.ui_storage)) }
+        }
+        if (root == null) {
+            MonoText(stringResource(if (state == Load.Loading) R.string.ui_loading else R.string.ui_not_reported))
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Column(Modifier.weight(1f)) {
+                    Text(root.mountpoint, style = MaterialTheme.typography.bodyMedium)
+                    MonoText("${root.device} · ${root.fstype}", maxLines = 1)
+                }
+                Text(
+                    "%.0f%%".format(root.usage_percent),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = usageColor(root.usage_percent),
+                )
+            }
+            Meter(root.usage_percent)
+            MonoText(stringResource(
+                R.string.ui_fmt_storage_used_of_total,
+                formatGb(root.used_gb),
+                formatGb(root.total_gb),
+            ))
+        }
     }
 }
 
