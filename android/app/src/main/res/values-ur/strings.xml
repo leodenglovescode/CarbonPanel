@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">پورٹس، پراسیسز یا پتے تلاش کریں</string>
     <string name="disk_unmounted">کوئی فائل سسٹم ماؤنٹ نہیں ہے</string>
     <string name="ui_all">سب کے لئے</string>
+    <string name="ui_system_filesystem">سسٹم کا فائل سسٹم</string>
+    <string name="ui_fmt_storage_used_of_total">%2$s میں سے %1$s استعمال شدہ</string>
+    <string name="ui_paste_full_pairing_code">جوڑا بنائے گئے آلات سے مکمل پیئرنگ کوڈ کاپی کر کے ایپ میں پیسٹ کریں۔</string>
 </resources>

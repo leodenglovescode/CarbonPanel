@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "代码已过期,生成一个新的代码,再试一次.",
   "ui.waiting_for_a_device_to_scan": "等待一个设备扫描...",
   "ui.can_t_scan_type_this_code_in_the_app": "不能扫描吗? 输入这个代码在应用程序中",
+  "ui.paste_full_pairing_code": "从「已配对设备」复制完整配对码，然后粘贴到应用中。",
   "ui.outbound_proxy": "出境代理",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "路线更新通过HTTP或SOCKS5代理检查 (例如7890上的冲突).如果 GitHub被封锁在网络上,有用.",
   "ui.enable_proxy": "启用代理",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "端口常见用途",
   "ui.disk_unmounted": "未挂载文件系统",
   "ui.smart_scan_failed": "SMART 扫描失败。",
-  "ui.none": "无"
+  "ui.none": "无",
+  "ui.logical_cpus": "逻辑 CPU：{count}",
+  "ui.last_sample": "最近采样",
+  "ui.memory_available": "可用",
+  "ui.system_filesystem": "系统文件系统",
+  "ui.storage_used_of_total": "已用 {used}，总容量 {total}"
 }

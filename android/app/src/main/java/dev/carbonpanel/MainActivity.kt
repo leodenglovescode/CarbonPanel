@@ -351,7 +351,7 @@ private fun MainScaffold(
                     openSiteId != null && key == openSiteId ->
                         SiteDetailScreen(viewModel, key) { if (openSiteId == key) openSiteId = null }
                     else -> when (Dest.byRoute(key)) {
-                        Dest.Dashboard -> DashboardScreen(viewModel)
+                        Dest.Dashboard, null -> DashboardScreen(viewModel) { dest = Dest.Disks }
                         Dest.Docker -> DockerScreen(viewModel)
                         Dest.Services -> ServicesScreen(viewModel)
                         Dest.Disks -> DisksScreen(viewModel)
@@ -366,7 +366,6 @@ private fun MainScaffold(
                         Dest.Webhooks -> WebhooksScreen(viewModel)
                         Dest.Logs -> LogsScreen(viewModel)
                         Dest.Settings -> SettingsScreen(viewModel, onUnpair = onUnpair, onAppSettings = onAppSettings)
-                        null -> DashboardScreen(viewModel)
                     }
                 }
             }

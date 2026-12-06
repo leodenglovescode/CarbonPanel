@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">पोर्ट, प्रोसेस या पते खोजें</string>
     <string name="disk_unmounted">कोई फ़ाइल सिस्टम माउंट नहीं है</string>
     <string name="ui_all">सब कुछ</string>
+    <string name="ui_system_filesystem">सिस्टम फ़ाइल सिस्टम</string>
+    <string name="ui_fmt_storage_used_of_total">%2$s में से %1$s उपयोग में</string>
+    <string name="ui_paste_full_pairing_code">युग्मित डिवाइस से पूरा पेयरिंग कोड कॉपी करके ऐप में पेस्ट करें।</string>
 </resources>

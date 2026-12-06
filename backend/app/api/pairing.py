@@ -66,6 +66,7 @@ class StartResponse(BaseModel):
     selected: list[str]
     certificate_fingerprint: str | None
     qr_png_b64: str
+    manual_payload: str
 
 
 class StatusResponse(BaseModel):
@@ -221,6 +222,7 @@ async def start_pairing(
         selected=selected,
         certificate_fingerprint=fingerprint,
         qr_png_b64=_make_qr_png_b64(payload),
+        manual_payload=payload,
     )
 
 

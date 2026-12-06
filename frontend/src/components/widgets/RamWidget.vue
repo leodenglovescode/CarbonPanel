@@ -16,19 +16,9 @@
       <div class="bar-fill used" :style="{ width: mem.percent + '%' }" />
     </div>
 
-    <div class="mem-stats">
-      <div class="stat">
-        <span class="stat-lbl">{{ t('ui.used') }}</span>
-        <span class="stat-val text-accent">{{ fmt(mem.used_mb) }} {{ unitLabel }}</span>
-      </div>
-      <div class="stat">
-        <span class="stat-lbl">{{ t('ui.free') }}</span>
-        <span class="stat-val">{{ fmt(mem.free_mb) }} {{ unitLabel }}</span>
-      </div>
-      <div class="stat">
-        <span class="stat-lbl">{{ t('ui.total') }}</span>
-        <span class="stat-val">{{ fmt(mem.total_mb) }} {{ unitLabel }}</span>
-      </div>
+    <div class="available">
+      <span>{{ t('ui.memory_available') }}</span>
+      <strong>{{ fmt(mem.free_mb) }} {{ unitLabel }}</strong>
     </div>
 
     <div v-if="mem.swap_total_mb > 0" class="swap-row">
@@ -96,10 +86,8 @@ function pctBadge(pct: number) {
 .bar-track.big { height: 7px; margin-bottom: 10px; }
 .bar-fill.used { height: 100%; background: var(--accent); border-radius: 3px; transition: width var(--bar-transition); }
 
-.mem-stats { display: flex; gap: 14px; margin-bottom: 8px; }
-.stat { display: flex; flex-direction: column; gap: 1px; }
-.stat-lbl { font-size: 9px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--fg-dim); }
-.stat-val { font-size: 11px; color: var(--fg); }
+.available { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-bottom: 8px; color: var(--fg-muted); font-size: 11px; }
+.available strong { color: var(--fg); }
 
 .swap-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .swap-lbl { font-size: 10px; color: var(--fg-dim); width: 28px; flex-shrink: 0; }
@@ -108,5 +96,5 @@ function pctBadge(pct: number) {
 .swap-val { font-size: 10px; color: var(--fg-muted); white-space: nowrap; }
 
 .sparkline-row { margin-top: 4px; }
-@container (max-width: 180px) { .mem-stats, .swap-row, .sparkline-row { display: none; } }
+@container (max-width: 180px) { .swap-row, .sparkline-row { display: none; } }
 </style>

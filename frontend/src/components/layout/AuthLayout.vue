@@ -4,15 +4,12 @@
       <div v-if="sidebarOpen" class="mobile-backdrop" aria-hidden="true" @click="closeSidebar" />
     </Transition>
     <AppSidebar
-      :system="metrics.latest?.system"
-      :connected="metrics.connected"
       :mobile-open="sidebarOpen"
       @close="closeSidebar"
     />
     <div class="main-column">
       <AppHeader
         :system="metrics.latest?.system"
-        :load-avg="metrics.latest?.cpu.load_avg"
         :connected="metrics.connected"
         :menu-open="sidebarOpen"
         @menu="toggleSidebar"

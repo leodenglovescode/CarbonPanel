@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "کوڈ ختم ہو گیا ہے، دوبارہ کوشش کرنے کے لئے ایک نیا پیدا کریں.",
   "ui.waiting_for_a_device_to_scan": "اسکین کرنے کے لئے ایک آلہ کا انتظار کر رہے ہیں ...",
   "ui.can_t_scan_type_this_code_in_the_app": "اسکین نہیں کر سکتے؟ ایپ میں یہ کوڈ درج کریں",
+  "ui.paste_full_pairing_code": "جوڑا بنائے گئے آلات سے مکمل پیئرنگ کوڈ کاپی کر کے ایپ میں پیسٹ کریں۔",
   "ui.outbound_proxy": "آؤٹ باؤنڈ پراکسی",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "روٹ اپ ڈیٹ ایک HTTP یا SOCKS5 پراکسی کے ذریعے چیک کرتا ہے (مثال کے طور پر 7890 پر جھڑپ). اگر GitHub آپ کے نیٹ ورک پر بلاک کیا گیا ہے تو مفید.",
   "ui.enable_proxy": "پراکسی فعال کریں",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "پورٹ کا عام استعمال",
   "ui.disk_unmounted": "کوئی فائل سسٹم ماؤنٹ نہیں ہے",
   "ui.smart_scan_failed": "SMART اسکین ناکام ہو گیا۔",
-  "ui.none": "کوئی نہیں"
+  "ui.none": "کوئی نہیں",
+  "ui.logical_cpus": "منطقی CPU: {count}",
+  "ui.last_sample": "آخری نمونہ",
+  "ui.memory_available": "دستیاب",
+  "ui.system_filesystem": "سسٹم کا فائل سسٹم",
+  "ui.storage_used_of_total": "{total} میں سے {used} استعمال شدہ"
 }

@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "El código ha expirado, genera uno nuevo para intentarlo de nuevo.",
   "ui.waiting_for_a_device_to_scan": "Esperando que un dispositivo para escanear...",
   "ui.can_t_scan_type_this_code_in_the_app": "¿No puedes escanear?",
+  "ui.paste_full_pairing_code": "Copia el código de vinculación completo de Dispositivos vinculados y pégalo en la aplicación.",
   "ui.outbound_proxy": "Proxy de salida",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "La actualización de ruta se verifica a través de un proxy HTTP o SOCKS5 (por ejemplo, Clash en 7890).",
   "ui.enable_proxy": "Habilitar el proxy",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "Uso habitual del puerto",
   "ui.disk_unmounted": "Sin sistema de archivos montado",
   "ui.smart_scan_failed": "Falló el análisis SMART.",
-  "ui.none": "Ninguno"
+  "ui.none": "Ninguno",
+  "ui.logical_cpus": "CPU lógicas: {count}",
+  "ui.last_sample": "Última muestra",
+  "ui.memory_available": "Disponible",
+  "ui.system_filesystem": "Sistema de archivos del sistema",
+  "ui.storage_used_of_total": "{used} usados de {total}"
 }

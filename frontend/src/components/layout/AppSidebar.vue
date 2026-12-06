@@ -30,11 +30,6 @@
     </nav>
 
     <div class="sidebar-bottom">
-      <div v-if="system" class="hostname">{{ system.hostname }}</div>
-      <div class="status-row">
-        <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" :title="connected ? t('ui.live_metrics_connected') : t('ui.live_metrics_reconnecting_http_pages_may_still_be_available')" />
-        <span class="ws-label">{{ connected ? t('common.live') : t('common.metricsReconnecting') }}</span>
-      </div>
       <button class="logout-btn" @click="handleLogout">{{ t('common.logout') }}</button>
     </div>
   </aside>
@@ -47,9 +42,8 @@ import { authApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useMetricsStore } from '@/stores/metrics'
 import { useLocaleStore } from '@/stores/locale'
-import type { SystemMetrics } from '@/types/metrics'
 
-const props = defineProps<{ system?: SystemMetrics; connected?: boolean; mobileOpen?: boolean }>()
+const props = defineProps<{ mobileOpen?: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 
 const route = useRoute()
@@ -235,14 +229,7 @@ async function handleLogout() {
   gap: 7px;
 }
 
-.hostname { font-size: 10px; color: var(--fg-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-.status-row { display: flex; align-items: center; gap: 6px; }
-.ws-dot { width: 6px; height: 6px; border-radius: 50%; flex-shrink: 0; }
-.ws-on  { background: var(--accent); box-shadow: 0 0 5px var(--accent); }
-.ws-off { background: var(--fg-dim); animation: blink 1.2s ease infinite; }
-@keyframes blink { 0%,100%{opacity:1} 50%{opacity:.2} }
-.ws-label { font-size: 10px; color: var(--fg-dim); }
 
 .logout-btn {
   background: none;

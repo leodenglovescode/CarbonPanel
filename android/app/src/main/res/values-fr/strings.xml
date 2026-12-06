@@ -377,4 +377,7 @@
     <string name="filter_apps_by_address">Rechercher des ports, des processus ou des adresses</string>
     <string name="disk_unmounted">Aucun système de fichiers monté</string>
     <string name="ui_all">Tout le monde</string>
+    <string name="ui_system_filesystem">Système de fichiers système</string>
+    <string name="ui_fmt_storage_used_of_total">%1$s utilisés sur %2$s</string>
+    <string name="ui_paste_full_pairing_code">Copiez le code d’association complet dans Appareils associés, puis collez-le dans l’application.</string>
 </resources>

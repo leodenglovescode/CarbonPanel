@@ -20,11 +20,18 @@ class PairingErrorsTest {
         assertTrue(message.contains("permissions"))
     }
 
-    @Test fun pinMismatchRequiresNewQr() {
+    @Test fun pinMismatchRequiresNewPairingCode() {
         val error = SSLHandshakeException("TLS").apply {
             initCause(CertificateException("Certificate does not match the fingerprint in the pairing code."))
         }
-        assertTrue(pairingError(error).contains("does not match the QR"))
+        assertTrue(pairingError(error).contains("Generate a new pairing code or QR"))
+    }
+
+    @Test fun untrustedCertificateWithShortCodeOffersPasteOrScan() {
+        val error = SSLHandshakeException("untrusted")
+        val message = pairingError(error, usingShortCode = true)
+        assertTrue(message.contains("Paste the full pairing code or scan the QR"))
+        assertFalse(message.contains("fingerprint"))
     }
 
     @Test fun rateLimitIsNotReportedAsUnreachable() {

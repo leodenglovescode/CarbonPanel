@@ -727,6 +727,7 @@
   "ui.code_expired_generate_a_new_one_to_try_again": "কোডের মেয়াদ শেষ হয়ে গেছে, আবার চেষ্টা করার জন্য নতুন একটা তৈরি করুন।",
   "ui.waiting_for_a_device_to_scan": "স্ক্যান করার জন্য একটি ডিভাইসের অপেক্ষায়...",
   "ui.can_t_scan_type_this_code_in_the_app": "স্ক্যান করতে পারছিনা? এই কোডটি অ্যাপে টাইপ করো",
+  "ui.paste_full_pairing_code": "জোড়া ডিভাইস থেকে সম্পূর্ণ পেয়ারিং কোড কপি করে অ্যাপে পেস্ট করুন।",
   "ui.outbound_proxy": "বহির্গামী প্রক্সি",
   "ui.route_update_checks_through_an_http_or_socks5_proxy": "রুট আপডেট একটি HTTP বা SOCKS5 প্রক্সি মাধ্যমে চেক (যেমন 7890 এ সংঘর্ষ) । আপনার নেটওয়ার্কে GitHub ব্লক করা হলে দরকারী।",
   "ui.enable_proxy": "প্রক্সি সক্ষম করুন",
@@ -951,5 +952,10 @@
   "ui.common_port_use": "পোর্টের প্রচলিত ব্যবহার",
   "ui.disk_unmounted": "কোনো ফাইল সিস্টেম মাউন্ট করা নেই",
   "ui.smart_scan_failed": "SMART স্ক্যান ব্যর্থ হয়েছে।",
-  "ui.none": "কিছু নেই"
+  "ui.none": "কিছু নেই",
+  "ui.logical_cpus": "লজিক্যাল CPU: {count}",
+  "ui.last_sample": "শেষ নমুনা",
+  "ui.memory_available": "উপলব্ধ",
+  "ui.system_filesystem": "সিস্টেমের ফাইল সিস্টেম",
+  "ui.storage_used_of_total": "{total} এর মধ্যে {used} ব্যবহৃত"
 }
