@@ -76,8 +76,24 @@ import dev.carbonpanel.pairing.ScannerActivity
 import dev.carbonpanel.pairing.PairingViewModel
 import dev.carbonpanel.ui.components.ErrorBanner
 import dev.carbonpanel.ui.components.InlineSpinner
+import dev.carbonpanel.ui.components.LanguageSetting
 import dev.carbonpanel.ui.components.MonoText
 import dev.carbonpanel.ui.components.PanelCard
+
+@Composable
+internal fun PairingLanguageScreen(onContinue: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier.fillMaxSize().padding(24.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterVertically),
+    ) {
+        Text("CarbonPanel", style = MaterialTheme.typography.headlineMedium)
+        LanguageSetting()
+        Button(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
+            Text(stringResource(R.string.ui_add_server))
+        }
+    }
+}
 
 @Composable
 fun PairingScreen(

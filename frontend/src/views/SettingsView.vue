@@ -808,12 +808,7 @@
                 <span class="section-title">{{ t('settings.language') }}</span>
               </div>
               <p class="section-desc">{{ t('settings.languageDesc') }}</p>
-              <select v-model="locale.preference" class="style-select language-select" :aria-label="t('settings.language')">
-                <option value="system">{{ t('ui.system_language') }}</option>
-                <option v-for="(name, code) in languageNames" :key="code" :value="code" :lang="code">
-                  {{ name }}
-                </option>
-              </select>
+              <LanguageSelect class="settings-language-select" />
             </div>
 
             <!-- Notifications Section -->
@@ -1243,7 +1238,7 @@ import BackgroundSettings from '@/components/settings/BackgroundSettings.vue'
 import { useBackgroundStore } from '@/stores/background'
 import { useDisplayPrefsStore } from '@/stores/displayPrefs'
 import { useLocaleStore } from '@/stores/locale'
-import { languageNames } from '@/i18n'
+import LanguageSelect from '@/components/ui/LanguageSelect.vue'
 import { useDialogStore } from '@/stores/dialog'
 import { useWebSocket } from '@/composables/useWebSocket'
 import { settingsApi, systemApi, webhooksApi, proxyApi, devicesApi, pairingApi, passkeysApi, type SystemVersionResponse, type WebhookResponse, type WebhookCreate, type NotificationKind, type ProxyConfig, type DeviceInfo, type PairingEndpoint, type PairingStart, type PasskeyCredential, type TOTPSetupResponse } from '@/api'
@@ -2544,7 +2539,7 @@ onMounted(async () => {
   outline: none;
 }
 
-.language-select { max-width: 20rem; }
+.settings-language-select { max-width: 20rem; }
 
 .style-select:focus {
   border-color: var(--accent);

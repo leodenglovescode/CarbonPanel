@@ -5,18 +5,21 @@
         <span class="bracket">[</span>Carbon<span class="accent">Panel</span><span class="bracket">]</span>
       </div>
 
-      <div class="step-track">
+      <div v-if="step >= 0" class="step-track">
         <div
-          v-for="(s, i) in STEPS"
-          :key="s.title"
+          v-for="(title, i) in STEP_TITLES"
+          :key="title"
           :class="['step-dot', { active: i === step, done: i < step }]"
         />
       </div>
-      <p class="step-label">{{ t('ui.step') }} {{ t('ui.count_of', { count: step + 1 }) }} {{ STEPS.length }} — {{ STEPS[step].title }}</p>
+      <p v-if="step >= 0" class="step-label">
+        {{ t('ui.onboarding_step', { current: step + 1, total: STEP_TITLES.length }) }} — {{ t(STEP_TITLES[step]) }}
+      </p>
 
-      <!-- Step 0: Welcome -->
-      <div v-if="step === 0" class="step-panel">
+      <div v-if="step === -1" class="step-panel">
         <h1 class="step-heading">{{ t('ui.welcome_to_carbonpanel') }}</h1>
+        <label class="language-label" for="onboarding-language">{{ t('settings.language') }}</label>
+        <LanguageSelect id="onboarding-language" />
         <p class="step-desc">
           {{ t('ui.you_re_logged_in_with_the_credentials_generated_at') }}
         </p>
@@ -27,8 +30,7 @@
         </div>
       </div>
 
-      <!-- Step 1: Secure account -->
-      <form v-else-if="step === 1" class="step-panel" @submit.prevent="saveAccount">
+      <form v-else-if="step === 0" class="step-panel" @submit.prevent="saveAccount">
         <h1 class="step-heading">{{ t('ui.secure_your_account') }}</h1>
         <p class="step-desc">{{ t('ui.set_a_password_only_you_know_you_can_change') }}</p>
 
@@ -74,8 +76,7 @@
         </div>
       </form>
 
-      <!-- Step 2: 2FA -->
-      <div v-else-if="step === 2" class="step-panel">
+      <div v-else-if="step === 1" class="step-panel">
         <h1 class="step-heading">{{ t('ui.two_factor_authentication') }}</h1>
         <p class="step-desc">{{ t('ui.add_a_totp_authenticator_app_google_authenticator_authy_etc') }}</p>
 
@@ -131,7 +132,6 @@
         </div>
       </div>
 
-      <!-- Step 3: Done -->
       <div v-else class="step-panel">
         <h1 class="step-heading">{{ t('ui.you_re_all_set') }}</h1>
         <p class="step-desc">{{ t('ui.your_account_is_ready_head_to_the_dashboard_to') }}</p>
@@ -152,6 +152,7 @@ import { useAuthStore } from '@/stores/auth'
 import { authApi, settingsApi, type TOTPSetupResponse } from '@/api'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
+import LanguageSelect from '@/components/ui/LanguageSelect.vue'
 import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
@@ -160,16 +161,11 @@ const { t } = useLocaleStore()
 const router = useRouter()
 const auth = useAuthStore()
 
-const STEPS = [
-  { title: t('ui.welcome') },
-  { title: t('ui.secure_your_account') },
-  { title: t('ui.two_factor_auth') },
-  { title: t('ui.all_set') },
-]
-const step = ref(0)
+const STEP_TITLES = ['ui.secure_your_account', 'ui.two_factor_auth', 'ui.all_set'] as const
+const step = ref(-1)
 
 function next() {
-  if (step.value < STEPS.length - 1) step.value++
+  if (step.value < STEP_TITLES.length - 1) step.value++
 }
 
 // Step 1: account
@@ -332,6 +328,7 @@ async function finish() {
 }
 
 .step-heading { font-size: 16px; font-weight: 700; margin: 0; }
+.language-label { font-size: 12px; color: var(--fg-muted); margin-bottom: -8px; }
 .step-desc { font-size: 12px; color: var(--fg-muted); line-height: 1.5; margin: 0; }
 .sub-label { font-size: 11px; color: var(--fg-muted); margin: 0 0 8px; }
 

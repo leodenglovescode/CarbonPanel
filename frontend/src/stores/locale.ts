@@ -5,13 +5,20 @@ import { english, isLocale, loadCatalog, systemLocale, type LanguagePreference, 
 
 const STORAGE_KEY = 'cp_locale'
 
+function detectBrowserLocale() {
+  const languages = navigator.languages?.length
+    ? navigator.languages
+    : navigator.language ? [navigator.language] : []
+  return systemLocale(languages)
+}
+
 export const useLocaleStore = defineStore('locale', () => {
   const saved = localStorage.getItem(STORAGE_KEY)
   const preference = ref<LanguagePreference>(isLocale(saved) ? saved : 'system')
-  const browserLocale = ref(systemLocale(navigator.languages.length ? navigator.languages : [navigator.language]))
+  const browserLocale = ref(detectBrowserLocale())
 
   useEventListener(window, 'languagechange', () => {
-    browserLocale.value = systemLocale(navigator.languages.length ? navigator.languages : [navigator.language])
+    browserLocale.value = detectBrowserLocale()
   })
 
   const locale = computed(() => preference.value === 'system' ? browserLocale.value : preference.value)
@@ -50,5 +57,5 @@ export const useLocaleStore = defineStore('locale', () => {
     ) : message
   }
 
-  return { locale, preference, ready, t }
+  return { locale, browserLocale, preference, ready, t }
 })

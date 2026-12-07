@@ -122,6 +122,7 @@ private fun CarbonPanelRoot(appLock: AppLock) {
         mutableStateOf(servers.singleOrNull()?.id)
     }
     var adding by rememberSaveable { mutableStateOf(servers.isEmpty()) }
+    var pairingLanguageConfirmed by rememberSaveable { mutableStateOf(false) }
     var appSettings by rememberSaveable { mutableStateOf(false) }
     val pairState by pairingViewModel.state.collectAsStateWithLifecycle()
 
@@ -198,6 +199,10 @@ private fun CarbonPanelRoot(appLock: AppLock) {
                 Backdrop(enabled = showBackdrop, config = background, target = "android-app") {
                     dev.carbonpanel.ui.components.LocalChooserBackdrop(enabled = chooserOpen, version = chooserVersion) {
                         when {
+                            adding && servers.isEmpty() && !pairingLanguageConfirmed -> PairingLanguageScreen(
+                                onContinue = { pairingLanguageConfirmed = true },
+                                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                            )
                             adding -> Box(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing)) {
                                 PairingScreen(pairingViewModel, onPaired = {
                                     reload()
