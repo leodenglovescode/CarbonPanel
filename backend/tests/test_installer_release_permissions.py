@@ -30,7 +30,7 @@ def test_clone_and_build_are_readable_without_relaxing_parent_umask(tmp_path, ma
         subprocess.run(['git', *args], check=True, capture_output=True, text=True)
     releases = tmp_path / 'releases'
     releases.mkdir()
-    script = '\n'.join(function(name) for name in ('clone_release', 'build_step'))
+    script = '\n'.join(function(name) for name in ('fetch_bootstrap_source', 'build_step'))
     script += '''
 REPO_URL="$1/source"
 RELEASES_DIR="$1/releases"
@@ -40,7 +40,9 @@ set_update_progress() { :; }
 log() { :; }
 die() { echo "$*" >&2; exit 1; }
 umask "$2"
-release="$(clone_release master test-release)"
+release="$RELEASES_DIR/test-release"
+( umask 022; mkdir "$release" )
+fetch_bootstrap_source "$release" master "" "" ""
 artifact() {
   test -z "${CARBONPANEL_LOCK_HELD:-}"
   mkdir -p "$release/backend/.venv/lib" "$release/frontend/dist/assets"
