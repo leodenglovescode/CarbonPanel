@@ -764,17 +764,74 @@ ensure_bootstrap_python() {
 
 select_backend_python() {
   local candidate
-  for candidate in python3 python3.14 python3.13 python3.12 python3.11; do
-    if "$candidate" -c 'import sys, venv; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+  for candidate in python3 python3.14 python3.13 python3.12 python3.11 "$INSTALL_ROOT/runtime/python3.12"; do
+    if "$candidate" -c 'import ensurepip, sys, venv; sys.exit(sys.version_info < (3, 11) or sys.version_info.releaselevel != "final")' 2>/dev/null; then
       PYTHON_BIN="$candidate"
+      if [[ "$candidate" == /* ]]; then
+        PYTHON_BIN="$(readlink -f "$candidate")"
+      fi
       return 0
     fi
   done
   return 1
 }
 
+install_jammy_python() (
+  umask 022
+  local runtime="$INSTALL_ROOT/runtime" staging python
+  install -d -m 0755 "$runtime" || return 1
+  staging="$(mktemp -d "$runtime/.python.XXXXXX")" || return 1
+  trap 'rm -rf -- "$staging"' EXIT
+  log "Installing CarbonPanel's Python 3.12 runtime..."
+  python3 -m venv "$staging/uv" &&
+    "$staging/uv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: uv || return 1
+  export UV_PYTHON_INSTALL_DIR="$runtime/python"
+  export UV_CACHE_DIR="$staging/cache"
+  "$staging/uv/bin/uv" --no-config python install --no-bin 3.12 || return 1
+  python="$("$staging/uv/bin/uv" --no-config python find --managed-python 3.12)" || return 1
+  ln -sfn "$python" "$runtime/python3.12"
+)
+
+install_jammy_node() (
+  umask 022
+  local runtime="$INSTALL_ROOT/runtime" arch staging digest archive
+  case "$(uname -m)" in
+    x86_64) arch=x64 ;;
+    aarch64) arch=arm64 ;;
+    armv7l|ppc64le|s390x) arch="$(uname -m)" ;;
+    *) die "Install Node.js 18+ with npm for this architecture and retry." ;;
+  esac
+  install -d -m 0755 "$runtime" || return 1
+  staging="$(mktemp -d "$runtime/.node.XXXXXX")" || return 1
+  trap 'rm -rf -- "$staging"' EXIT
+  local source=https://nodejs.org/dist/latest-v22.x
+  log "Installing CarbonPanel's Node.js 22 runtime..."
+  curl -fsSL --connect-timeout 10 --max-time 30 "$source/SHASUMS256.txt" -o "$staging/checksums" || return 1
+  read -r digest archive < <(awk -v suffix="-linux-$arch.tar.xz" '
+    substr($2, length($2) - length(suffix) + 1) == suffix { print $1, $2; exit }
+  ' "$staging/checksums") || return 1
+  [[ "$digest" =~ ^[0-9a-f]{64}$ && "$archive" =~ ^node-v22\.[0-9]+\.[0-9]+-linux-[a-z0-9]+\.tar\.xz$ ]] || return 1
+  curl -fsSL --connect-timeout 10 --max-time 600 "$source/$archive" -o "$staging/$archive" || return 1
+  ( cd "$staging" && printf '%s  %s\n' "$digest" "$archive" | sha256sum -c --status ) || return 1
+  mkdir "$staging/node" &&
+    tar -xJf "$staging/$archive" --strip-components=1 --no-same-owner -C "$staging/node" &&
+    PATH="$staging/node/bin:$PATH" "$staging/node/bin/npm" --version &&
+    mv -T "$staging/node" "$runtime/node22"
+)
+
+node_version_supported() {
+  local node_binary=node
+  command_exists node || node_binary=nodejs
+  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' 2>/dev/null
+}
+
 install_os_prerequisites() {
   local -a core=(ca-certificates git sudo acl openssl)
+  local jammy=false
+  if [[ "$PACKAGE_FAMILY" == apt && "$DISTRO_VERSION" == 22.04 ]]; then
+    jammy=true
+    core+=(xz-utils)
+  fi
   command_exists curl || core+=(curl)
   case "$PACKAGE_FAMILY" in
     apt)
@@ -809,6 +866,20 @@ install_os_prerequisites() {
       ;;
   esac
 
+  if ! select_backend_python; then
+    if [[ "$jammy" == true ]]; then
+      install_jammy_python || die "Could not install CarbonPanel's Python 3.12 runtime."
+    fi
+    select_backend_python || die "Python 3.11+ with venv support is required."
+  fi
+
+  if [[ "$jammy" == true ]] && { ! node_version_supported || ! command_exists npm; }; then
+    if [[ ! -x "$INSTALL_ROOT/runtime/node22/bin/node" ]]; then
+      install_jammy_node || die "Could not install CarbonPanel's Node.js 22 runtime."
+    fi
+    export PATH="$INSTALL_ROOT/runtime/node22/bin:$PATH"
+  fi
+
   install_packages lvm2 smartmontools || warn "Storage tools unavailable; RAID sysfs monitoring still works."
   if ! command_exists nginx; then
     log "Installing nginx..."
@@ -838,12 +909,9 @@ install_os_prerequisites() {
     fi
   fi
 
-  select_backend_python || die "Python 3.11+ with venv support is required."
   command_exists git || die "git is required."
   command_exists nginx || die "nginx is required."
-  local node_binary=node
-  command_exists node || node_binary=nodejs
-  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' ||
+  node_version_supported ||
     die "Node.js 18+ is required. Update Node.js through your distribution or an existing Node.js repository."
   command_exists npm || die "npm is required."
 }
