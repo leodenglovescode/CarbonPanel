@@ -74,6 +74,8 @@ and [NAS compatibility guide](docs/NAS.md) for capabilities and limitations.
 
 Install CarbonPanel from [F-Droid](https://f-droid.org/packages/dev.carbonpanel/)
 or download the APK from [GitHub Releases](https://github.com/leodenglovescode/CarbonPanel/releases/latest).
+The [CarbonPanel download mirror](https://downloads.carbonpanel.org/index.html)
+also provides the latest signed APK, source archive, and checksums.
 
 To connect, open **Settings → Account & security → Paired Devices** in the web
 panel and scan the pairing QR code with the Android app. Pairing supports
