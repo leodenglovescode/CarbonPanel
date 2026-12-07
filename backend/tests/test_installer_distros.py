@@ -52,6 +52,7 @@ install_packages example
 
 def test_backend_python_can_differ_from_the_system_interpreter():
     script = function('select_backend_python') + '''
+INSTALL_ROOT=/opt/carbonpanel
 python3() { return 1; }
 python3.14() { return 1; }
 python3.13() { return 1; }
@@ -61,6 +62,36 @@ printf '%s\\n' "$PYTHON_BIN"
 '''
     output = subprocess.check_output(['bash', '-eu', '-c', script], text=True)
     assert output.strip() == 'python3.12'
+
+
+def test_jammy_uses_private_runtimes_instead_of_old_distro_packages(tmp_path):
+    script = function('install_os_prerequisites') + '''
+INSTALL_ROOT="$1"
+PACKAGE_FAMILY=apt
+DISTRO_VERSION=22.04
+uses_systemd() { return 0; }
+refresh_apt_indexes() { :; }
+install_packages() { printf 'apt:%s\\n' "$*"; }
+select_backend_python() { [[ -f "$INSTALL_ROOT/python-ready" ]]; }
+node_version_supported() { [[ "$PATH" == "$INSTALL_ROOT/runtime/node22/bin:"* ]]; }
+command_exists() {
+  case "$1" in
+    node|npm) node_version_supported ;;
+    nodejs) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+install_jammy_python() {
+  printf 'private Python\\n'
+  touch "$INSTALL_ROOT/python-ready"
+}
+install_jammy_node() { printf 'private Node.js\\n'; }
+install_os_prerequisites
+'''
+    output = subprocess.check_output(['bash', '-eu', '-c', script, 'test', str(tmp_path)], text=True)
+    assert 'private Python' in output.splitlines()
+    assert 'private Node.js' in output.splitlines()
+    assert all('nodejs' not in line and 'npm' not in line for line in output.splitlines() if line.startswith('apt:'))
 
 
 def test_nginx_include_is_idempotent_and_reversible(tmp_path):
