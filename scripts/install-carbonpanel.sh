@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO_URL="${CARBONPANEL_REPO_URL:-https://github.com/leodenglovescode/CarbonPanel}"
+DEFAULT_REPO_URL="https://github.com/leodenglovescode/CarbonPanel"
+REPO_URL="${CARBONPANEL_REPO_URL:-$DEFAULT_REPO_URL}"
+PANEL_MIRROR_URL="https://downloads.carbonpanel.org"
 INSTALL_ROOT="${CARBONPANEL_INSTALL_ROOT:-/opt/carbonpanel}"
 APP_PORT="${APP_PORT:-8787}"
 BACKEND_PORT="${CARBONPANEL_BACKEND_PORT:-8788}"
@@ -114,13 +116,14 @@ service_command() {
 }
 
 json_query() {
-  python3 - "$1" <<'PY'
+  python3 - "$1" 3<&0 <<'PY'
 import json
 import sys
 
 query = sys.argv[1]
 try:
-    data = json.load(sys.stdin)
+    with open(3, encoding="utf-8") as payload:
+        data = json.load(payload)
 except json.JSONDecodeError:
     print("")
     raise SystemExit(0)
@@ -414,6 +417,7 @@ write_release_metadata() {
   CP_STATUS_CURRENT_COMMIT="$3" \
   CP_STATUS_CURRENT_SOURCE_TYPE="$4" \
   CP_STATUS_CHECKED_AT="$5" \
+  CP_SOURCE_COMMIT_TIME="${6:-}" \
   python3 - "$metadata_path" <<'PY'
 import json
 import os
@@ -428,6 +432,8 @@ data = {
     "source_type": os.environ["CP_STATUS_CURRENT_SOURCE_TYPE"],
     "installed_at": os.environ["CP_STATUS_CHECKED_AT"],
 }
+if os.environ["CP_SOURCE_COMMIT_TIME"]:
+    data["commit_time"] = int(os.environ["CP_SOURCE_COMMIT_TIME"])
 path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
 }
@@ -530,6 +536,105 @@ github_api_get() {
   curl -fsSL --connect-timeout 10 --max-time 30 -H "Accept: application/vnd.github+json" "$1"
 }
 
+uses_panel_mirror() {
+  [[ "${REPO_URL%.git}" == "$DEFAULT_REPO_URL" && "$1" == branch && "$2" == master ]]
+}
+
+panel_mirror_metadata() {
+  uses_panel_mirror "$1" "$2" || return 1
+  local manifest commit digest commit_time installed_commit installed_time
+  manifest="$(curl -fsS --connect-timeout 5 --max-time 10 "$PANEL_MIRROR_URL/panel/latest.json")" || return 1
+  [[ "$(json_query branch <<<"$manifest")" == master ]] || return 1
+  commit="$(json_query commit <<<"$manifest")" || return 1
+  digest="$(json_query sha256 <<<"$manifest")" || return 1
+  commit_time="$(json_query commit_time <<<"$manifest")" || return 1
+  [[ "$commit" =~ ^[0-9a-f]{40}$ && "$digest" =~ ^[0-9a-f]{64}$ &&
+     "$commit_time" =~ ^[1-9][0-9]{0,9}$ ]] || return 1
+
+  # A delayed mirror must not downgrade a server already updated from GitHub.
+  installed_commit="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit)"
+  installed_time="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit_time)"
+  if [[ -z "$installed_time" && -n "$installed_commit" ]]; then
+    installed_time="$(git -C "$CURRENT_LINK" show -s --format=%ct "$installed_commit" 2>/dev/null || true)"
+  fi
+  if [[ "$installed_commit" != "$commit" && "$installed_time" =~ ^[1-9][0-9]{0,9}$ &&
+        "$commit_time" -le "$installed_time" ]]; then
+    return 1
+  fi
+  printf '%s %s %s\n' "$commit" "$digest" "$commit_time"
+}
+
+fetch_mirror_source() (
+  local destination="$1" commit="$2" digest="$3"
+  local staging
+  staging="$(mktemp -d "${destination}.mirror.XXXXXX")" || return 1
+  trap 'rm -rf -- "$staging"' EXIT
+  curl -fsS --connect-timeout 5 --max-time 90 \
+    "$PANEL_MIRROR_URL/panel/releases/$commit/carbonpanel.tar.gz" -o "$staging/source.tar.gz" || return 1
+  printf '%s  %s\n' "$digest" "$staging/source.tar.gz" | sha256sum -c --status || return 1
+  # Git archives carry their real commit in a PAX header. Do not execute a
+  # script or publish the tree until both the archive and its layout are valid.
+  ( umask 022; python3 - "$staging" "$commit" <<'PY'
+import sys
+import tarfile
+from pathlib import Path, PurePosixPath
+
+directory = Path(sys.argv[1])
+with tarfile.open(directory / "source.tar.gz") as archive:
+    if archive.pax_headers.get("comment") != sys.argv[2]:
+        raise SystemExit("Panel mirror archive has the wrong Git commit")
+    members = archive.getmembers()
+    for member in members:
+        path = PurePosixPath(member.name)
+        if path.is_absolute() or ".." in path.parts or not (member.isdir() or member.isfile()):
+            raise SystemExit("Panel mirror archive contains an unsupported path")
+        member.mode = 0o755 if member.isdir() or member.mode & 0o111 else 0o644
+        member.uid = member.gid = 0
+        member.uname = member.gname = "root"
+    options = {"filter": "data"} if hasattr(tarfile, "data_filter") else {}
+    archive.extractall(directory / "tree", members=members, **options)
+PY
+  ) || return 1
+  [[ -f "$staging/tree/scripts/install-carbonpanel.sh" ]] || return 1
+  # tar archives are flat. The enclosing temporary directory remains private.
+  rmdir "$destination" && mv "$staging/tree" "$destination"
+)
+
+github_ref_commit() {
+  local ref="$2" name="refs/heads/$2"
+  if [[ "$1" == tag || "$1" == release ]]; then
+    name="refs/tags/$ref"
+    git ls-remote "$REPO_URL" "$name" "$name^{}" | awk 'NR == 1 {commit=$1} /\^\{\}$/ {commit=$1} END {print commit}'
+  else
+    git ls-remote "$REPO_URL" "$name" | awk 'NR == 1 {print $1}'
+  fi
+}
+
+lookup_panel_revision() {
+  local manifest commit
+  if manifest="$(panel_mirror_metadata "$1" "$2")"; then
+    read -r commit _ <<<"$manifest"
+    if curl -fsSI --connect-timeout 5 --max-time 10 \
+        "$PANEL_MIRROR_URL/panel/releases/$commit/carbonpanel.tar.gz" >/dev/null; then
+      printf '%s\n' "$commit"
+      return 0
+    fi
+  fi
+  github_ref_commit "$1" "$2"
+}
+
+fetch_bootstrap_source() {
+  local destination="$1" ref="$2" mirror_commit="$3" mirror_digest="$4" mirror_time="$5"
+  if [[ -n "$mirror_commit" ]] && fetch_mirror_source "$destination" "$mirror_commit" "$mirror_digest"; then
+    log "Using the CarbonPanel download mirror." >&2
+    printf '%s %s\n' "$mirror_commit" "$mirror_time"
+    return 0
+  fi
+  [[ -z "$mirror_commit" ]] || warn "The mirror archive could not be used. Falling back to GitHub."
+  ( umask 022; git clone --quiet --depth 1 --branch "$ref" "$REPO_URL" "$destination" ) || return 1
+  printf '%s %s\n' "$(git -C "$destination" rev-parse HEAD)" "$(git -C "$destination" show -s --format=%ct HEAD)"
+}
+
 resolve_latest_reference() {
   # The panel tracks a branch, never a release.
   #
@@ -554,6 +659,11 @@ resolve_latest_reference() {
     return 0
   fi
 
+  if uses_panel_mirror branch master; then
+    printf 'branch\nmaster\n%s\n' "$REPO_URL"
+    return 0
+  fi
+
   repo_json="$(github_api_get "https://api.github.com/repos/$(repo_slug)" 2>/dev/null || true)"
   default_branch="$(printf '%s' "$repo_json" | json_query default_branch 2>/dev/null || true)"
   [[ -n "$default_branch" && "$default_branch" != "null" ]] || default_branch="master"
@@ -562,6 +672,10 @@ resolve_latest_reference() {
 
 resolve_requested_reference() {
   if [[ -n "$REQUESTED_REF" ]]; then
+    if uses_panel_mirror branch "$REQUESTED_REF"; then
+      printf 'branch\n%s\n%s\n' "$REQUESTED_REF" "$REPO_URL"
+      return 0
+    fi
     if git ls-remote --exit-code --tags "$REPO_URL" "refs/tags/$REQUESTED_REF" >/dev/null 2>&1; then
       printf 'tag\n%s\n%s\n' "$REQUESTED_REF" "https://github.com/$(repo_slug)/releases/tag/$REQUESTED_REF"
       return 0
@@ -777,21 +891,6 @@ ensure_security_env_flags() {
     printf 'TLS_CERT_FILE=%s\n' "$TLS_CERT" >> "$BACKEND_ENV_FILE"
   chmod 640 "$BACKEND_ENV_FILE"
   chown root:"$SERVICE_GROUP" "$BACKEND_ENV_FILE"
-}
-
-clone_release() {
-  local ref="$1"
-  local destination="$RELEASES_DIR/$2"
-
-  # --progress forces git's real progress meter (%, speed) to stderr even when
-  # not run silently — stdout stays clean so the `$(clone_release ...)` capture
-  # below still only picks up the destination path.
-  # The SysV supervisor intentionally uses umask 077 for private runtime files.
-  # Release code must also be readable/traversable by the service user and nginx.
-  ( umask 022; git clone --progress --depth 1 --branch "$ref" "$REPO_URL" "$destination" ) || \
-    die "Failed to clone $REPO_URL at ref $ref. If you are behind a firewall, set your proxy first: export https_proxy=http://host:port"
-
-  printf '%s\n' "$destination"
 }
 
 BUILD_STEP_TOTAL=6
@@ -1346,6 +1445,8 @@ bootstrap_installer() (
   local bootstrap_dir="$1" install_mode="$2" ref="$3"
   trap 'rm -rf -- "$bootstrap_dir"' EXIT
   CARBONPANEL_REEXECED=1 CARBONPANEL_FORCE="${CARBONPANEL_FORCE:-}" \
+    CARBONPANEL_BOOTSTRAP_DIR="$bootstrap_dir" CARBONPANEL_BOOTSTRAP_COMMIT="$4" \
+    CARBONPANEL_BOOTSTRAP_TIME="$5" CARBONPANEL_BOOTSTRAP_TYPE="$6" CARBONPANEL_BOOTSTRAP_URL="$7" \
     bash "$bootstrap_dir/scripts/install-carbonpanel.sh" "$install_mode" --ref "$ref"
 )
 
@@ -1391,7 +1492,7 @@ deploy_release() {
   db_backup="$(backup_sqlite_db)"
 
   save_release_sudoers "$current_target"
-  write_release_metadata "$release_dir" "$version" "$commit" "$source_type" "$installed_at"
+  write_release_metadata "$release_dir" "$version" "$commit" "$source_type" "$installed_at" "${7:-}"
 
   if [[ -n "$current_target" ]]; then
     switch_symlink "$PREVIOUS_LINK" "$current_target"
@@ -1440,7 +1541,7 @@ deploy_release() {
 }
 
 check_for_updates() {
-  local source_type ref release_url checked_at current_version current_commit current_source_type latest_dir latest_commit update_available status_value error_value
+  local source_type ref release_url checked_at current_version current_commit current_source_type latest_commit update_available status_value error_value
   acquire_update_lock || die "Another update or version check is already running."
   begin_check_progress
   mapfile -t resolved < <(resolve_requested_reference)
@@ -1453,25 +1554,14 @@ check_for_updates() {
   current_commit="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit)"
   current_source_type="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" source_type)"
 
-  # GitHub connectivity from some hosts is genuinely flaky (intermittent TLS
-  # resets, slow/blocked routes) — a couple of quick retries clears most of
-  # that without meaningfully slowing down checks when the network's fine.
-  local attempt clone_ok=""
+  local attempt
   for attempt in 1 2 3; do
-    # Unique per attempt/invocation — the daily timer and an interactive
-    # `update` run (which calls check_for_updates itself at the end) can
-    # land at the same time and would otherwise both clone into the same
-    # fixed path and corrupt each other's checkout.
-    latest_dir="$(mktemp -d "$TMP_DIR/check-$(safe_name "$ref").XXXXXX")"
-    if run_silent git clone --depth 1 --branch "$ref" "$REPO_URL" "$latest_dir"; then
-      clone_ok=1
-      break
-    fi
-    rm -rf "$latest_dir"
+    latest_commit="$(lookup_panel_revision "$source_type" "$ref" 2>/dev/null || true)"
+    [[ -n "$latest_commit" ]] && break
     [[ "$attempt" -lt 3 ]] && sleep 3
   done
 
-  if [[ -z "$clone_ok" ]]; then
+  if [[ -z "$latest_commit" ]]; then
     # A failed check used to just die() here, leaving the status file
     # completely untouched — the UI would then keep showing whatever the
     # *last successful* check found (hours old, potentially "up to date"
@@ -1497,7 +1587,7 @@ check_for_updates() {
     CP_STATUS_LATEST_SOURCE_TYPE="$prev_latest_source_type" \
     CP_STATUS_CHECKED_AT="$checked_at" \
     CP_STATUS_STATUS="check_failed" \
-    CP_STATUS_ERROR="Couldn't reach GitHub after 3 attempts — check network/DNS, or set a proxy under Settings → Proxy." \
+    CP_STATUS_ERROR="Couldn't reach the configured update source after 3 attempts — check network/DNS, or set a proxy under Settings → Proxy." \
     CP_STATUS_RELEASE_URL="$prev_release_url" \
     CP_STATUS_NOTES_URL="$prev_release_url" \
     CP_STATUS_UPDATE_AVAILABLE="$prev_update_available" \
@@ -1508,9 +1598,6 @@ check_for_updates() {
     warn "Unable to fetch latest version metadata after 3 attempts."
     return 1
   fi
-
-  latest_commit="$(git -C "$latest_dir" rev-parse HEAD)"
-  rm -rf "$latest_dir"
 
   update_available="false"
   status_value="up_to_date"
@@ -1558,7 +1645,9 @@ check_for_updates() {
 
 install_or_update() {
   local install_mode="$1"
-  local source_type ref release_url release_id release_dir commit installed_at
+  local source_type ref release_url release_id release_dir commit installed_at commit_time=""
+  local manifest="" mirror_commit="" mirror_digest="" mirror_time=""
+  local bootstrap_source="${CARBONPANEL_BOOTSTRAP_DIR:-}"
 
   acquire_update_lock || die "Another update, check or purge is already running."
 
@@ -1571,11 +1660,20 @@ install_or_update() {
   # cloning, building) or has side effects on the host, and none of it is
   # worth doing before we know whether there is anything to deploy.
   set_update_progress 3 resolving "Checking the configured update source" false
-  log "Asking GitHub what's poppin..."
-  mapfile -t resolved < <(resolve_requested_reference)
-  source_type="${resolved[0]}"
-  ref="${resolved[1]:-}"
-  release_url="${resolved[2]:-}"
+  log "Checking for the target revision..."
+  if [[ -n "$bootstrap_source" ]]; then
+    source_type="$CARBONPANEL_BOOTSTRAP_TYPE"
+    ref="$REQUESTED_REF"
+    release_url="$CARBONPANEL_BOOTSTRAP_URL"
+  else
+    mapfile -t resolved < <(resolve_requested_reference)
+    source_type="${resolved[0]}"
+    ref="${resolved[1]:-}"
+    release_url="${resolved[2]:-}"
+    if manifest="$(panel_mirror_metadata "$source_type" "$ref")"; then
+      read -r mirror_commit mirror_digest mirror_time <<<"$manifest"
+    fi
+  fi
 
   [[ -n "$ref" ]] || die "couldn't figure out what version to install — check your internet connection and that ${REPO_URL} is reachable"
   set_update_progress 6 verifying "Comparing installed and remote revisions" false
@@ -1590,7 +1688,10 @@ install_or_update() {
   if [[ "$install_mode" == "update" && -z "${CARBONPANEL_FORCE:-}" ]]; then
     local current_commit remote_commit
     current_commit="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit)"
-    remote_commit="$(git ls-remote "$REPO_URL" "refs/heads/$ref" 2>/dev/null | awk '{print $1}')"
+    remote_commit="${CARBONPANEL_BOOTSTRAP_COMMIT:-$mirror_commit}"
+    if [[ -z "$remote_commit" ]]; then
+      remote_commit="$(github_ref_commit "$source_type" "$ref" 2>/dev/null || true)"
+    fi
     # Only short-circuit on a definite match. An unreachable remote or a ref
     # that isn't a branch leaves remote_commit empty, and guessing "nothing to
     # do" from a failed lookup would silently skip a real update.
@@ -1625,9 +1726,12 @@ install_or_update() {
     set_update_progress 9 bootstrap "Loading the target revision's updater" false
     local bootstrap_dir
     bootstrap_dir="$(mktemp -d)"
-    if git clone --quiet --depth 1 --branch "$ref" "$REPO_URL" "$bootstrap_dir" >/dev/null 2>&1 \
-       && [[ -f "$bootstrap_dir/scripts/install-carbonpanel.sh" ]]; then
-      if bootstrap_installer "$bootstrap_dir" "$install_mode" "$ref"; then
+    local fetched fetched_commit fetched_time
+    if fetched="$(fetch_bootstrap_source "$bootstrap_dir" "$ref" "$mirror_commit" "$mirror_digest" "$mirror_time")" \
+        && [[ -f "$bootstrap_dir/scripts/install-carbonpanel.sh" ]]; then
+      read -r fetched_commit fetched_time <<<"$fetched"
+      if bootstrap_installer "$bootstrap_dir" "$install_mode" "$ref" \
+          "$fetched_commit" "$fetched_time" "$source_type" "$release_url"; then
         exit 0
       else
         exit "$?"
@@ -1661,12 +1765,26 @@ install_or_update() {
   set_update_progress 45 clone "Cloning the target revision" false
   log "Yanking the code down (${BOLD}${ref}${NC})..."
   release_id="$(date -u +%Y%m%d%H%M%S)-$(safe_name "$ref")"
-  release_dir="$(clone_release "$ref" "$release_id")"
-  commit="$(git -C "$release_dir" rev-parse HEAD)"
+  if [[ -n "$bootstrap_source" ]]; then
+    release_dir="$RELEASES_DIR/$release_id"
+    # The parent process already downloaded and verified this exact revision.
+    ( umask 022; mkdir "$release_dir"; cp -a "$bootstrap_source/." "$release_dir/" )
+    # A Git clone into mktemp inherits the private root directory mode.
+    chmod 755 "$release_dir"
+    commit="$CARBONPANEL_BOOTSTRAP_COMMIT"
+    commit_time="$CARBONPANEL_BOOTSTRAP_TIME"
+  else
+    release_dir="$RELEASES_DIR/$release_id"
+    ( umask 022; mkdir "$release_dir" )
+    local fetched
+    fetched="$(fetch_bootstrap_source "$release_dir" "$ref" "$mirror_commit" "$mirror_digest" "$mirror_time")" || \
+      die "Couldn't download the panel source. Check network access to the mirror and GitHub."
+    read -r commit commit_time <<<"$fetched"
+  fi
   installed_at="$(now_iso)"
   # Identify interrupted builds for a later purge without treating arbitrary
   # directories as disposable. Deployment metadata is still written on deploy.
-  write_release_metadata "$release_dir" "$ref" "$commit" "$source_type" "$installed_at"
+  write_release_metadata "$release_dir" "$ref" "$commit" "$source_type" "$installed_at" "$commit_time"
   mv "$release_dir/.carbonpanel-release.json" "$release_dir/.carbonpanel-build.json"
 
   CP_STATUS_REPO_URL="$REPO_URL" \
@@ -1690,7 +1808,7 @@ install_or_update() {
 
   set_update_progress 90 deploy "Deploying the new release" false
   log "Deploying the new release..."
-  if ! deploy_release "$release_dir" "$ref" "$commit" "$source_type" "$release_url" "$installed_at"; then
+  if ! deploy_release "$release_dir" "$ref" "$commit" "$source_type" "$release_url" "$installed_at" "$commit_time"; then
     CP_STATUS_REPO_URL="$REPO_URL" \
     CP_STATUS_CURRENT_VERSION="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" version)" \
     CP_STATUS_CURRENT_COMMIT="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit)" \
@@ -1712,7 +1830,7 @@ install_or_update() {
 
   systemd_reload_enable
   if ! check_for_updates; then
-    warn "The update installed successfully, but the final GitHub version check failed."
+    warn "The update installed successfully, but the final version check failed."
   fi
   finish_update_progress succeeded "Update installed successfully" installed
 
@@ -1753,27 +1871,19 @@ rollback_release() {
 }
 
 print_current_version() {
-  local current_version current_commit installed_at slug api_base
-  local release_json release_tag latest_version status_label short_commit
+  local current_version current_commit installed_at latest_commit latest_version status_label short_commit
+  local -a resolved
 
   # Read what's currently installed from the release metadata file
   current_version="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" version)"
   current_commit="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" commit)"
   installed_at="$(read_json_file_field "$CURRENT_LINK/.carbonpanel-release.json" installed_at)"
 
-  # Live GitHub check — don't rely on cached STATUS_FILE which may be stale/missing
-  slug="$(repo_slug)"
-  api_base="https://api.github.com/repos/$slug"
-  note "Pinging GitHub for the latest..."
-  release_json="$(github_api_get "$api_base/releases/latest" 2>/dev/null || true)"
-  release_tag="$(printf '%s' "$release_json" | json_query tag_name 2>/dev/null || true)"
-  if [[ -z "$release_tag" || "$release_tag" == "null" ]]; then
-    local tags_json
-    tags_json="$(github_api_get "$api_base/tags?per_page=1" 2>/dev/null || true)"
-    release_tag="$(printf '%s' "$tags_json" | json_query 0.name 2>/dev/null || true)"
-  fi
-  [[ -z "$release_tag" || "$release_tag" == "null" ]] && release_tag=""
-  latest_version="${release_tag:-unknown}"
+  note "Checking the latest panel revision..."
+  mapfile -t resolved < <(resolve_requested_reference)
+  latest_commit="$(lookup_panel_revision "${resolved[0]}" "${resolved[1]}" 2>/dev/null || true)"
+  latest_version="unknown"
+  [[ -z "$latest_commit" ]] || latest_version="${resolved[1]} (${latest_commit:0:12})"
 
   # Determine status
   if [[ -z "$current_version" ]]; then
@@ -1783,8 +1893,8 @@ print_current_version() {
       status_label="${DIM}Not installed${NC}"
     fi
   elif [[ "$latest_version" == "unknown" ]]; then
-    status_label="${DIM}Installed — could not reach GitHub${NC}"
-  elif [[ "$current_version" == "$latest_version" ]]; then
+    status_label="${DIM}Installed — could not reach the update source${NC}"
+  elif [[ "$current_commit" == "$latest_commit" ]]; then
     status_label="${GREEN}${BOLD}✓ Up to date${NC}"
   else
     status_label="${YELLOW}${BOLD}⬆ Update available${NC}"

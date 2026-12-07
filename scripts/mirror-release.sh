@@ -38,8 +38,9 @@ cat > index.html <<HTML
 <h1>CarbonPanel $tag</h1>
 <ul>
   <li><a href="/$prefix/$apk">Android APK</a></li>
-  <li><a href="/$prefix/$source_archive">Source archive</a></li>
+  <li><a href="/$prefix/$source_archive">Source for this APK</a></li>
   <li><a href="/$prefix/SHA256SUMS">SHA-256 checksums</a></li>
+  <li><a href="/panel/index.html">Latest server installer and source</a></li>
 </ul>
 </html>
 HTML
