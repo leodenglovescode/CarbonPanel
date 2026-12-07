@@ -41,6 +41,7 @@ shift || true
 
 REQUESTED_REF=""
 PURGE_DRY_RUN=false
+PROMPT_FROM_TTY=false
 
 # ── Colors (disabled when not a tty) ─────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -634,6 +635,8 @@ fetch_bootstrap_source() {
     return 0
   fi
   [[ -z "$mirror_commit" ]] || warn "The mirror archive could not be used. Falling back to GitHub."
+  ensure_bootstrap_git || return 1
+  log "Fetching source with Git..." >&2
   ( umask 022; git clone --quiet --depth 1 --branch "$ref" "$REPO_URL" "$destination" ) || return 1
   printf '%s %s\n' "$(git -C "$destination" rev-parse HEAD)" "$(git -C "$destination" show -s --format=%ct HEAD)"
 }
@@ -715,19 +718,45 @@ configure_distro() {
   fi
 }
 
+# Show package progress without mixing it with the source metadata on stdout.
+run_package_command() (
+  unset CARBONPANEL_LOCK_HELD
+  "$@"
+) 9>&- >&2
+
+refresh_apt_indexes() {
+  run_package_command apt-get -o Acquire::Retries=1 -o Acquire::http::Timeout=20 \
+    -o Acquire::https::Timeout=20 update ||
+    warn "Unable to refresh some apt package lists. Trying cached metadata."
+}
+
 install_packages() {
   case "$PACKAGE_FAMILY" in
-    apt) run_silent env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
-    dnf) run_silent dnf install -y "$@" ;;
-    pacman) run_silent pacman -S --needed --noconfirm "$@" ;;
-    zypper) run_silent zypper --non-interactive install --no-recommends "$@" ;;
+    apt)
+      run_package_command env DEBIAN_FRONTEND=noninteractive apt-get \
+        -o Acquire::Retries=1 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 \
+        -o DPkg::Lock::Timeout=60 install -y "$@"
+      ;;
+    dnf) run_package_command dnf install -y "$@" ;;
+    pacman) run_package_command pacman -S --needed --noconfirm "$@" ;;
+    zypper) run_package_command zypper --non-interactive install --no-recommends "$@" ;;
   esac
+}
+
+ensure_bootstrap_git() {
+  command_exists git && return 0
+  log "Installing Git to fetch the panel source..." >&2
+  if [[ "$PACKAGE_FAMILY" == apt ]]; then
+    refresh_apt_indexes
+  fi
+  install_packages git
 }
 
 ensure_bootstrap_python() {
   command_exists python3 && return 0
+  log "Installing the installer's Python dependency..."
   case "$PACKAGE_FAMILY" in
-    apt) run_silent apt-get update && install_packages python3 ;;
+    apt) refresh_apt_indexes && install_packages python3 ;;
     dnf|zypper) install_packages python3 ;;
     pacman) install_packages python ;;
   esac
@@ -749,7 +778,7 @@ install_os_prerequisites() {
   command_exists curl || core+=(curl)
   case "$PACKAGE_FAMILY" in
     apt)
-      run_silent apt-get update || warn "Unable to refresh some apt package lists. Trying cached metadata."
+      refresh_apt_indexes
       install_packages "${core[@]}" python3 python3-pip python3-venv build-essential iproute2
       if ! uses_systemd; then
         install_packages init-system-helpers sysvinit-utils lsb-base
@@ -781,14 +810,18 @@ install_os_prerequisites() {
   esac
 
   install_packages lvm2 smartmontools || warn "Storage tools unavailable; RAID sysfs monitoring still works."
-  command_exists nginx || install_packages nginx || die "Unable to install nginx."
+  if ! command_exists nginx; then
+    log "Installing nginx..."
+    install_packages nginx || die "Unable to install nginx from the enabled system repositories."
+  fi
 
   # Keep existing Node.js installations, including ones from a custom repository.
   if ! command_exists node && ! command_exists nodejs; then
+    log "Installing Node.js..."
     case "$PACKAGE_FAMILY" in
       dnf)
         if [[ "${DISTRO_VERSION%%.*}" == 9 ]]; then
-          run_silent dnf module install -y nodejs:22 || install_packages nodejs npm
+          run_package_command dnf module install -y nodejs:22 || install_packages nodejs npm
         else
           install_packages nodejs npm
         fi
@@ -1796,6 +1829,7 @@ check_for_updates() {
 }
 
 install_or_update() {
+  log "Checking system requirements..."
   configure_distro
   local package_manager="$PACKAGE_FAMILY"
   [[ "$PACKAGE_FAMILY" != apt ]] || package_manager=apt-get
@@ -1826,6 +1860,9 @@ install_or_update() {
     ref="$REQUESTED_REF"
     release_url="$CARBONPANEL_BOOTSTRAP_URL"
   else
+    if [[ -n "$REQUESTED_REF" ]] && ! uses_panel_mirror branch "$REQUESTED_REF"; then
+      ensure_bootstrap_git || die "Git is required to resolve the requested ref."
+    fi
     mapfile -t resolved < <(resolve_requested_reference)
     source_type="${resolved[0]}"
     ref="${resolved[1]:-}"
@@ -1884,6 +1921,7 @@ install_or_update() {
   # invocation — once in this process and again in the re-exec'd child.
   if [[ -z "${CARBONPANEL_REEXECED:-}" ]]; then
     set_update_progress 9 bootstrap "Loading the target revision's updater" false
+    log "Downloading installer source..."
     local bootstrap_dir
     bootstrap_dir="$(mktemp -d)"
     local fetched fetched_commit fetched_time
@@ -2074,6 +2112,14 @@ print_current_version() {
   printf "\n"
 }
 
+read_prompt() {
+  if [[ "$PROMPT_FROM_TTY" == true ]]; then
+    read -r "$1" </dev/tty
+  else
+    read -r "$1"
+  fi
+}
+
 show_menu() {
   local installed_version=""
   if [[ -f "$CURRENT_LINK/.carbonpanel-release.json" ]]; then
@@ -2100,7 +2146,7 @@ show_menu() {
   printf "  ${CYAN}${BOLD}7${NC}  Purge          ${DIM}remove obsolete releases${NC}\n"
   printf "\n"
   printf "  ${BOLD}Pick one [1-7]:${NC} "
-  read -r choice
+  read_prompt choice || die "Unable to read the menu. Pass install or another command explicitly."
   printf '\n'
   case "$choice" in
     1) COMMAND="install" ;;
@@ -2230,7 +2276,7 @@ uninstall_carbonpanel() {
   printf "  its services, and all data. No undo button.${NC}\n"
   printf "\n"
   printf "  ${BOLD}Are you sure? [y/N]:${NC} "
-  read -r confirm
+  read_prompt confirm
   [[ "${confirm,,}" == "y" ]] || { printf "\n  ${GREEN}✓${NC}  Smart move — nothing was touched\n\n"; exit 0; }
 
   db_path=""
@@ -2240,7 +2286,7 @@ uninstall_carbonpanel() {
 
   if [[ -n "$db_path" && -f "$db_path" ]]; then
     printf "  ${BOLD}Back up the database first? [Y/n]:${NC} "
-    read -r do_backup
+    read_prompt do_backup
     if [[ "${do_backup,,}" != "n" ]]; then
       db_backup="/tmp/carbonpanel-db-$(date -u +%Y%m%d%H%M%S).sqlite3"
       cp "$db_path" "$db_backup"
@@ -2281,7 +2327,7 @@ uninstall_carbonpanel() {
   rm -rf "$INSTALL_ROOT"
 
   printf "  ${BOLD}Remove the '%s' system user too? [y/N]:${NC} " "$SERVICE_USER"
-  read -r remove_user
+  read_prompt remove_user
   if [[ "${remove_user,,}" == "y" ]]; then
     userdel "$SERVICE_USER" >/dev/null 2>&1 || true
     ok "Service user gone"
@@ -2318,12 +2364,10 @@ while [[ $# -gt 0 ]]; do
   esac
 done
 
-# When invoked via pipe (curl | sudo bash) stdin is the pipe, not the terminal.
-# Reopen stdin from /dev/tty so interactive prompts work. Only needed when no
-# command was given (interactive menu mode) — skip entirely for non-interactive
-# invocations like systemd services where /dev/tty doesn't exist.
+# Bash still reads script code from stdin in a curl | bash invocation. Use
+# a terminal for individual prompts so the script keeps its input stream.
 if [[ -z "$COMMAND" ]]; then
-  exec </dev/tty || true
+  [[ -t 0 ]] || PROMPT_FROM_TTY=true
   show_menu
 fi
 

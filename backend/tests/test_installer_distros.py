@@ -15,9 +15,9 @@ def function(name):
 
 
 @pytest.mark.parametrize(('distro', 'version', 'family', 'command'), [
-    ('ubuntu', '24.04', 'apt', 'env DEBIAN_FRONTEND=noninteractive apt-get install -y example'),
-    ('debian', '13', 'apt', 'env DEBIAN_FRONTEND=noninteractive apt-get install -y example'),
-    ('devuan', '6', 'apt', 'env DEBIAN_FRONTEND=noninteractive apt-get install -y example'),
+    ('ubuntu', '24.04', 'apt', 'apt-get'),
+    ('debian', '13', 'apt', 'apt-get'),
+    ('devuan', '6', 'apt', 'apt-get'),
     ('fedora', '43', 'dnf', 'dnf install -y example'),
     ('centos', '9', 'dnf', 'dnf install -y example'),
     ('rocky', '10', 'dnf', 'dnf install -y example'),
@@ -30,7 +30,7 @@ def test_dispatches_packages_and_uses_distro_nginx_layout(tmp_path, distro, vers
     release = tmp_path / 'os-release'
     release.write_text(f'ID={distro}\nVERSION_ID="{version}"\n')
     script = '\n'.join(map(function, ('configure_distro', 'install_packages'))) + '''
-run_silent() { printf '%s\\n' "$*"; }
+run_package_command() { printf '%s\\n' "$*"; }
 die() { printf '%s\\n' "$*" >&2; exit 1; }
 NGINX_SITE=/etc/nginx/sites-available/carbonpanel.conf
 NGINX_SITE_LINK=/etc/nginx/sites-enabled/carbonpanel.conf
@@ -41,6 +41,12 @@ install_packages example
 '''
     output = subprocess.check_output(['bash', '-eu', '-c', script, 'test', str(release)], text=True)
     expected_site = '/etc/nginx/sites-available/carbonpanel.conf' if family == 'apt' else '/etc/nginx/carbonpanel.conf'
+    if command == 'apt-get':
+        command = (
+            'env DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=1 '
+            '-o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 '
+            '-o DPkg::Lock::Timeout=60 install -y example'
+        )
     assert output.splitlines() == [family, expected_site, str(family != 'apt').lower(), command]
 
 
