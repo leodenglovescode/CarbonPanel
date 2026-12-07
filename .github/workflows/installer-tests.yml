@@ -1,0 +1,35 @@
+name: Installer tests
+
+on:
+  pull_request:
+    paths:
+      - 'scripts/**'
+      - 'backend/tests/test_installer*.py'
+      - 'backend/tests/test_sysv*.py'
+      - 'backend/app/services/update_runtime.py'
+      - '.github/workflows/installer-tests.yml'
+  push:
+    branches: [master]
+    paths:
+      - 'scripts/**'
+      - 'backend/tests/test_installer*.py'
+      - 'backend/tests/test_sysv*.py'
+      - 'backend/app/services/update_runtime.py'
+      - '.github/workflows/installer-tests.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  installer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install pytest
+      - run: bash -n scripts/install-carbonpanel.sh
+      - run: python -m pytest -q tests/test_installer*.py tests/test_sysv*.py
+        working-directory: backend
