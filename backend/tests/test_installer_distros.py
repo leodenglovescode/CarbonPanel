@@ -50,48 +50,67 @@ install_packages example
     assert output.splitlines() == [family, expected_site, str(family != 'apt').lower(), command]
 
 
-def test_backend_python_can_differ_from_the_system_interpreter():
-    script = function('select_backend_python') + '''
-INSTALL_ROOT=/opt/carbonpanel
-python3() { return 1; }
+@pytest.mark.parametrize('system_failure', ('old', 'missing-pip'))
+def test_backend_python_can_differ_from_the_system_interpreter(tmp_path, system_failure):
+    script = '\n'.join(map(function, ('backend_python_version_supported', 'select_backend_python'))) + '''
+INSTALL_ROOT="$1"
+system_failure="$2"
+python3() { [[ "$system_failure" == missing-pip && "$1" == -c ]]; }
 python3.14() { return 1; }
 python3.13() { return 1; }
-python3.12() { return 0; }
+python3.12() {
+  if [[ "$1" == -m ]]; then
+    mkdir -p "$3/bin"
+    printf '#!/bin/sh\\nexit 0\\n' > "$3/bin/python"
+    chmod +x "$3/bin/python"
+  fi
+}
 select_backend_python
 printf '%s\\n' "$PYTHON_BIN"
 '''
-    output = subprocess.check_output(['bash', '-eu', '-c', script], text=True)
+    output = subprocess.check_output(
+        ['bash', '-eu', '-c', script, 'test', str(tmp_path), system_failure], text=True,
+    )
     assert output.strip() == 'python3.12'
 
 
-def test_jammy_uses_private_runtimes_instead_of_old_distro_packages(tmp_path):
-    script = function('install_os_prerequisites') + '''
+@pytest.mark.parametrize('family', ('apt', 'dnf', 'pacman', 'zypper'))
+@pytest.mark.parametrize('runtimes', ('system', 'cached', 'missing'))
+def test_runtime_selection_uses_capabilities(tmp_path, family, runtimes):
+    script = function('ensure_build_runtimes') + '''
 INSTALL_ROOT="$1"
-PACKAGE_FAMILY=apt
-DISTRO_VERSION=22.04
-uses_systemd() { return 0; }
-refresh_apt_indexes() { :; }
-install_packages() { printf 'apt:%s\\n' "$*"; }
-select_backend_python() { [[ -f "$INSTALL_ROOT/python-ready" ]]; }
-node_version_supported() { [[ "$PATH" == "$INSTALL_ROOT/runtime/node22/bin:"* ]]; }
-command_exists() {
-  case "$1" in
-    node|npm) node_version_supported ;;
-    nodejs) return 1 ;;
-    *) return 0 ;;
-  esac
+PACKAGE_FAMILY="$2"
+runtimes="$3"
+install_packages() { printf 'packages:%s\\n' "$*"; }
+select_backend_python() { [[ "$runtimes" != missing || -f "$INSTALL_ROOT/python-ready" ]]; }
+node_runtime_supported() {
+  [[ "$runtimes" == system || "$PATH" == "$INSTALL_ROOT/runtime/node22/bin:"* ]]
 }
-install_jammy_python() {
+command_exists() { return 1; }
+install_managed_python() {
   printf 'private Python\\n'
   touch "$INSTALL_ROOT/python-ready"
 }
-install_jammy_node() { printf 'private Node.js\\n'; }
-install_os_prerequisites
+install_managed_node() { printf 'private Node.js\\n'; }
+if [[ "$runtimes" == cached ]]; then
+  mkdir -p "$INSTALL_ROOT/runtime/node22/bin"
+  install -m 0755 /dev/null "$INSTALL_ROOT/runtime/node22/bin/node"
+fi
+ensure_build_runtimes
+if [[ "$PATH" == "$INSTALL_ROOT/runtime/node22/bin:"* ]]; then
+  printf 'using private Node.js\\n'
+fi
 '''
-    output = subprocess.check_output(['bash', '-eu', '-c', script, 'test', str(tmp_path)], text=True)
-    assert 'private Python' in output.splitlines()
-    assert 'private Node.js' in output.splitlines()
-    assert all('nodejs' not in line and 'npm' not in line for line in output.splitlines() if line.startswith('apt:'))
+    output = subprocess.check_output(
+        ['bash', '-eu', '-c', script, 'test', str(tmp_path), family, runtimes], text=True,
+    ).splitlines()
+    if runtimes == 'system':
+        assert not output
+    elif runtimes == 'cached':
+        assert output == ['using private Node.js']
+    else:
+        xz_package = 'xz-utils' if family == 'apt' else 'xz'
+        assert output == ['private Python', f'packages:{xz_package}', 'private Node.js', 'using private Node.js']
 
 
 def test_nginx_include_is_idempotent_and_reversible(tmp_path):

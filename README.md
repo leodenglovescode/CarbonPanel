@@ -28,10 +28,11 @@ and install panel updates from the web interface.
 The native installer requires root and sets up CarbonPanel with nginx.
 It supports Debian and Ubuntu, Fedora, CentOS Stream and other RHEL-family
 distributions, Arch Linux, and openSUSE. Debian-family installations support
-systemd or SysV init. The other families require systemd. CarbonPanel needs
-Python 3.11+ and Node.js 18+. On Ubuntu 22.04, the installer can download
-Python 3.12 and Node.js 22 into CarbonPanel's own install directory when the
-host runtimes are too old.
+systemd or SysV init. The other families require systemd.
+Across those families, the installer checks for working Python 3.11+ with
+venv and pip, and Node.js 18+ with npm. When either check fails, it can
+download Python 3.12 or Node.js 22 into CarbonPanel's own install directory
+on architectures supported by the upstream runtime builds.
 
 ```bash
 curl -fsSL https://downloads.carbonpanel.org/install.sh | sudo bash

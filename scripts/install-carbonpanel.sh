@@ -700,9 +700,8 @@ ensure_port_available() {
 }
 
 configure_distro() {
-  local ID="" VERSION_ID=""
+  local ID=""
   . "${1:-/etc/os-release}"
-  DISTRO_VERSION="$VERSION_ID"
   case "$ID" in
     debian|ubuntu|linuxmint|pop|raspbian|devuan|kali) PACKAGE_FAMILY=apt ;;
     fedora|rhel|centos|rocky|almalinux|ol) PACKAGE_FAMILY=dnf ;;
@@ -762,37 +761,60 @@ ensure_bootstrap_python() {
   esac
 }
 
+backend_python_version_supported() {
+  "$1" -c 'import sys; sys.exit(sys.version_info < (3, 11) or sys.version_info.releaselevel != "final")' 2>/dev/null
+}
+
 select_backend_python() {
-  local candidate
+  local candidate probe
   for candidate in python3 python3.14 python3.13 python3.12 python3.11 "$INSTALL_ROOT/runtime/python3.12"; do
-    if "$candidate" -c 'import ensurepip, sys, venv; sys.exit(sys.version_info < (3, 11) or sys.version_info.releaselevel != "final")' 2>/dev/null; then
+    backend_python_version_supported "$candidate" || continue
+    "$candidate" -c 'import ensurepip, venv' 2>/dev/null || continue
+    probe="$(mktemp -d "$INSTALL_ROOT/.python-probe.XXXXXX")" || return 1
+    if "$candidate" -m venv "$probe" >/dev/null 2>&1 && "$probe/bin/python" -m pip --version >/dev/null 2>&1; then
+      rm -rf -- "$probe"
       PYTHON_BIN="$candidate"
       if [[ "$candidate" == /* ]]; then
         PYTHON_BIN="$(readlink -f "$candidate")"
       fi
       return 0
     fi
+    rm -rf -- "$probe"
   done
   return 1
 }
 
-install_jammy_python() (
+install_managed_python() (
   umask 022
-  local runtime="$INSTALL_ROOT/runtime" staging python
+  local runtime="$INSTALL_ROOT/runtime" staging python target archive digest filename
+  case "$(uname -m)" in
+    x86_64|aarch64) target="$(uname -m)-unknown-linux-musl" ;;
+    armv7l) target=armv7-unknown-linux-musleabihf ;;
+    ppc64le) target=powerpc64le-unknown-linux-gnu ;;
+    riscv64) target=riscv64gc-unknown-linux-gnu ;;
+    s390x|i686) target="$(uname -m)-unknown-linux-gnu" ;;
+    *) die "Install Python 3.11+ with venv support for this architecture and retry." ;;
+  esac
   install -d -m 0755 "$runtime" || return 1
   staging="$(mktemp -d "$runtime/.python.XXXXXX")" || return 1
   trap 'rm -rf -- "$staging"' EXIT
+  archive="uv-$target.tar.gz"
+  local source=https://github.com/astral-sh/uv/releases/latest/download
   log "Installing CarbonPanel's Python 3.12 runtime..."
-  python3 -m venv "$staging/uv" &&
-    "$staging/uv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: uv || return 1
+  curl -fsSL --connect-timeout 10 --max-time 30 "$source/$archive.sha256" -o "$staging/checksum" || return 1
+  read -r digest filename < "$staging/checksum" || return 1
+  [[ "$digest" =~ ^[0-9a-f]{64}$ && "$filename" == "$archive" ]] || return 1
+  curl -fsSL --connect-timeout 10 --max-time 300 "$source/$archive" -o "$staging/$archive" &&
+    ( cd "$staging" && printf '%s  %s\n' "$digest" "$archive" | sha256sum -c --status ) &&
+    tar -xzf "$staging/$archive" --strip-components=1 --no-same-owner -C "$staging" "uv-$target/uv" || return 1
   export UV_PYTHON_INSTALL_DIR="$runtime/python"
   export UV_CACHE_DIR="$staging/cache"
-  "$staging/uv/bin/uv" --no-config python install --no-bin 3.12 || return 1
-  python="$("$staging/uv/bin/uv" --no-config python find --managed-python 3.12)" || return 1
+  "$staging/uv" --no-config python install --no-bin 3.12 || return 1
+  python="$("$staging/uv" --no-config python find --managed-python 3.12)" || return 1
   ln -sfn "$python" "$runtime/python3.12"
 )
 
-install_jammy_node() (
+install_managed_node() (
   umask 022
   local runtime="$INSTALL_ROOT/runtime" arch staging digest archive
   case "$(uname -m)" in
@@ -819,33 +841,49 @@ install_jammy_node() (
     mv -T "$staging/node" "$runtime/node22"
 )
 
-node_version_supported() {
+node_runtime_supported() {
   local node_binary=node
   command_exists node || node_binary=nodejs
-  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' 2>/dev/null
+  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' 2>/dev/null &&
+    npm --version >/dev/null 2>&1
+}
+
+ensure_build_runtimes() {
+  if ! select_backend_python; then
+    install_managed_python && select_backend_python ||
+      die "Could not provision Python 3.12. Install Python 3.11+ with venv support and retry."
+  fi
+  if ! node_runtime_supported; then
+    if [[ ! -x "$INSTALL_ROOT/runtime/node22/bin/node" ]]; then
+      if ! command_exists xz; then
+        case "$PACKAGE_FAMILY" in
+          apt) install_packages xz-utils ;;
+          *) install_packages xz ;;
+        esac || die "Could not install xz to unpack the Node.js runtime."
+      fi
+      install_managed_node || die "Could not provision Node.js 22. Install Node.js 18+ with npm and retry."
+    fi
+    export PATH="$INSTALL_ROOT/runtime/node22/bin:$PATH"
+    node_runtime_supported || die "CarbonPanel could not run its Node.js runtime or npm."
+  fi
 }
 
 install_os_prerequisites() {
   local -a core=(ca-certificates git sudo acl openssl)
-  local jammy=false
-  if [[ "$PACKAGE_FAMILY" == apt && "$DISTRO_VERSION" == 22.04 ]]; then
-    jammy=true
-    core+=(xz-utils)
-  fi
   command_exists curl || core+=(curl)
   case "$PACKAGE_FAMILY" in
     apt)
       refresh_apt_indexes
-      install_packages "${core[@]}" python3 python3-pip python3-venv build-essential iproute2
+      install_packages "${core[@]}" python3 build-essential iproute2
+      if backend_python_version_supported python3 && ! python3 -c 'import ensurepip, venv' 2>/dev/null; then
+        install_packages python3-venv || warn "The system Python venv package is unavailable. Checking for another runtime."
+      fi
       if ! uses_systemd; then
         install_packages init-system-helpers sysvinit-utils lsb-base
       fi
       ;;
     dnf)
       install_packages "${core[@]}" python3 python3-pip gcc make iproute shadow-utils
-      if ! select_backend_python; then
-        install_packages python3.12 python3.12-pip
-      fi
       if command_exists getenforce && [[ "$(getenforce)" != Disabled ]]; then
         install_packages policycoreutils-python-utils
       fi
@@ -856,29 +894,11 @@ install_os_prerequisites() {
       ;;
     zypper)
       install_packages "${core[@]}" python3 gcc make iproute2 shadow
-      if ! select_backend_python; then
-        install_packages python312
-        select_backend_python || die "Python 3.11+ with venv support is required."
-      fi
-      local python_series
-      python_series="$("$PYTHON_BIN" -c 'import sys; print(f"{sys.version_info.major}{sys.version_info.minor}")')"
-      install_packages "python${python_series}-pip"
       ;;
   esac
 
-  if ! select_backend_python; then
-    if [[ "$jammy" == true ]]; then
-      install_jammy_python || die "Could not install CarbonPanel's Python 3.12 runtime."
-    fi
-    select_backend_python || die "Python 3.11+ with venv support is required."
-  fi
-
-  if [[ "$jammy" == true ]] && { ! node_version_supported || ! command_exists npm; }; then
-    if [[ ! -x "$INSTALL_ROOT/runtime/node22/bin/node" ]]; then
-      install_jammy_node || die "Could not install CarbonPanel's Node.js 22 runtime."
-    fi
-    export PATH="$INSTALL_ROOT/runtime/node22/bin:$PATH"
-  fi
+  log "Checking Python and Node.js runtimes..."
+  ensure_build_runtimes
 
   install_packages lvm2 smartmontools || warn "Storage tools unavailable; RAID sysfs monitoring still works."
   if ! command_exists nginx; then
@@ -886,34 +906,8 @@ install_os_prerequisites() {
     install_packages nginx || die "Unable to install nginx from the enabled system repositories."
   fi
 
-  # Keep existing Node.js installations, including ones from a custom repository.
-  if ! command_exists node && ! command_exists nodejs; then
-    log "Installing Node.js..."
-    case "$PACKAGE_FAMILY" in
-      dnf)
-        if [[ "${DISTRO_VERSION%%.*}" == 9 ]]; then
-          run_package_command dnf module install -y nodejs:22 || install_packages nodejs npm
-        else
-          install_packages nodejs npm
-        fi
-        ;;
-      zypper) install_packages nodejs22 npm22 ;;
-      *) install_packages nodejs ;;
-    esac
-  fi
-  if ! command_exists npm; then
-    if [[ "$PACKAGE_FAMILY" == zypper ]]; then
-      install_packages npm22
-    else
-      install_packages npm
-    fi
-  fi
-
   command_exists git || die "git is required."
   command_exists nginx || die "nginx is required."
-  node_version_supported ||
-    die "Node.js 18+ is required. Update Node.js through your distribution or an existing Node.js repository."
-  command_exists npm || die "npm is required."
 }
 
 ensure_service_account() {
