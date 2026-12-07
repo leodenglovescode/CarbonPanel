@@ -5,6 +5,18 @@ import org.junit.Test
 import dev.carbonpanel.security.AppLockSession.Action
 
 class AppLockSessionTest {
+    @Test fun screenshotOptInOnlyAppliesWhileUnlockedAndInForeground() {
+        val locked = AppLockSession(enabled = true)
+        val unlocked = locked.request(Action.Unlock).authenticated()
+        assertTrue(locked.requiresSecureWindow(foreground = true, allowUnlockedScreenshots = true))
+        assertTrue(unlocked.requiresSecureWindow(foreground = false, allowUnlockedScreenshots = true))
+        assertTrue(unlocked.requiresSecureWindow(foreground = true, allowUnlockedScreenshots = false))
+        assertFalse(unlocked.requiresSecureWindow(foreground = true, allowUnlockedScreenshots = true))
+        assertFalse(AppLockSession(enabled = false).requiresSecureWindow(
+            foreground = true, allowUnlockedScreenshots = false,
+        ))
+    }
+
     @Test fun enabledLockStartsClosedAndIgnoresUnsolicitedSuccess() {
         val session = AppLockSession(enabled = true)
         assertTrue(session.locked)

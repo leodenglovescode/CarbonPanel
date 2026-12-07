@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">Sistem berkas sistem</string>
     <string name="ui_fmt_storage_used_of_total">%1$s terpakai dari %2$s</string>
     <string name="ui_paste_full_pairing_code">Salin kode pemasangan lengkap dari Perangkat Terpasang dan tempelkan ke aplikasi.</string>
+    <string name="ui_chooser_card_transparency">Transparansi kartu server</string>
+    <string name="ui_allow_unlocked_screenshots">Izinkan tangkapan layar saat aplikasi tidak terkunci</string>
 </resources>

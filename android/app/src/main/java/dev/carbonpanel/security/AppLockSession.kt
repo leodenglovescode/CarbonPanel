@@ -9,6 +9,9 @@ internal data class AppLockSession(
     enum class Action { Unlock, Enable, Disable }
     val locked: Boolean get() = enabled && !unlocked
 
+    fun requiresSecureWindow(foreground: Boolean, allowUnlockedScreenshots: Boolean): Boolean =
+        enabled && (locked || !foreground || !allowUnlockedScreenshots)
+
     fun request(action: Action): AppLockSession {
         if (pending != null) return this
         val allowed = when (action) {

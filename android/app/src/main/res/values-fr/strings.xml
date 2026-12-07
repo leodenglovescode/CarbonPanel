@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">Système de fichiers système</string>
     <string name="ui_fmt_storage_used_of_total">%1$s utilisés sur %2$s</string>
     <string name="ui_paste_full_pairing_code">Copiez le code d’association complet dans Appareils associés, puis collez-le dans l’application.</string>
+    <string name="ui_chooser_card_transparency">Transparence des cartes de serveur</string>
+    <string name="ui_allow_unlocked_screenshots">Autoriser les captures d’écran quand l’application est déverrouillée</string>
 </resources>

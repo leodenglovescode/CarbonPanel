@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">系统文件系统</string>
     <string name="ui_fmt_storage_used_of_total">已用 %1$s，总容量 %2$s</string>
     <string name="ui_paste_full_pairing_code">从「已配对设备」复制完整配对码，然后粘贴到应用中。</string>
+    <string name="ui_chooser_card_transparency">服务器卡片透明度</string>
+    <string name="ui_allow_unlocked_screenshots">应用解锁时允许截图</string>
 </resources>

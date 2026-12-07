@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">Системная файловая система</string>
     <string name="ui_fmt_storage_used_of_total">Занято %1$s из %2$s</string>
     <string name="ui_paste_full_pairing_code">Скопируйте полный код сопряжения из раздела «Сопряжённые устройства» и вставьте его в приложение.</string>
+    <string name="ui_chooser_card_transparency">Прозрачность карточек серверов</string>
+    <string name="ui_allow_unlocked_screenshots">Разрешить снимки экрана после разблокировки</string>
 </resources>

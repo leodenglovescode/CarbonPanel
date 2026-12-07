@@ -96,7 +96,13 @@
         <div v-else class="setup-flow">
           <div class="qr-block">
             <p class="sub-label">{{ t('ui.1_scan_with_your_authenticator_app') }}</p>
-            <canvas ref="qrCanvas" class="qr-canvas" />
+            <img
+              class="totp-qr"
+              :src="`data:image/png;base64,${setupData.qr_png_b64}`"
+              :alt="t('ui.pairing_qr_code')"
+              width="180"
+              height="180"
+            />
             <details class="manual-entry">
               <summary>{{ t('ui.enter_key_manually') }}</summary>
               <code class="secret-key">{{ setupData.secret }}</code>
@@ -140,13 +146,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, nextTick, watch } from 'vue'
+import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { authApi, settingsApi, type TOTPSetupResponse } from '@/api'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
-import QRCode from 'qrcode'
 import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
@@ -214,7 +219,6 @@ async function saveAccount() {
 const setupData = ref<TOTPSetupResponse | null>(null)
 const setupLoading = ref(false)
 const totpPassword = ref('')
-const qrCanvas = ref<HTMLCanvasElement | null>(null)
 const confirmCode = ref('')
 const totpError = ref('')
 const totpLoading = ref(false)
@@ -231,16 +235,6 @@ async function startTotpSetup() {
   try {
     const res = await settingsApi.setup2fa(totpPassword.value)
     setupData.value = res.data
-    await nextTick()
-    if (qrCanvas.value) {
-      const style = getComputedStyle(document.documentElement)
-      const fg = style.getPropertyValue('--fg').trim() || '#e0e0e0'
-      const bg = style.getPropertyValue('--bg-card').trim() || '#111111'
-      await QRCode.toCanvas(qrCanvas.value, res.data.otpauth_uri, {
-        width: 180,
-        color: { dark: fg, light: bg },
-      })
-    }
   } catch (e: any) {
     totpError.value = e.response?.data?.detail || t('ui.failed_to_start_2fa_setup')
   } finally {
@@ -358,7 +352,7 @@ async function finish() {
 
 .setup-flow { display: flex; flex-direction: column; gap: 16px; }
 .qr-block { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
-.qr-canvas { border-radius: var(--radius-sm); }
+.totp-qr { display: block; max-width: 100%; height: auto; }
 .manual-entry { font-size: 10px; color: var(--fg-dim); }
 .manual-entry summary { cursor: pointer; }
 .secret-key { display: block; margin-top: 6px; word-break: break-all; font-size: 10px; color: var(--fg-muted); }

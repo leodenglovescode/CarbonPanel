@@ -615,7 +615,13 @@
                 <div v-else class="setup-flow">
                   <div class="qr-block">
                     <p class="step-label">{{ t('ui.1_scan_with_your_authenticator_app') }}</p>
-                    <canvas ref="qrCanvas" class="qr-canvas" />
+                    <img
+                      class="totp-qr"
+                      :src="`data:image/png;base64,${setupData.qr_png_b64}`"
+                      :alt="t('ui.pairing_qr_code')"
+                      width="180"
+                      height="180"
+                    />
                     <details class="manual-entry">
                       <summary>{{ t('ui.enter_key_manually') }}</summary>
                       <code class="secret-key">{{ setupData.secret }}</code>
@@ -1240,9 +1246,8 @@ import { useLocaleStore } from '@/stores/locale'
 import { languageNames } from '@/i18n'
 import { useDialogStore } from '@/stores/dialog'
 import { useWebSocket } from '@/composables/useWebSocket'
-import { settingsApi, systemApi, webhooksApi, proxyApi, devicesApi, pairingApi, passkeysApi, type SystemVersionResponse, type WebhookResponse, type WebhookCreate, type NotificationKind, type ProxyConfig, type DeviceInfo, type PairingEndpoint, type PairingStart, type PasskeyCredential } from '@/api'
+import { settingsApi, systemApi, webhooksApi, proxyApi, devicesApi, pairingApi, passkeysApi, type SystemVersionResponse, type WebhookResponse, type WebhookCreate, type NotificationKind, type ProxyConfig, type DeviceInfo, type PairingEndpoint, type PairingStart, type PasskeyCredential, type TOTPSetupResponse } from '@/api'
 import { createPasskey, passkeyAvailability } from '@/utils/passkeys'
-import QRCode from 'qrcode'
 
 const auth = useAuthStore()
 const metrics = useMetricsStore()
@@ -1750,11 +1755,10 @@ async function installUpdate() {
   }
 }
 
-const setupData = ref<{ secret: string; otpauth_uri: string } | null>(null)
+const setupData = ref<TOTPSetupResponse | null>(null)
 const setupLoading = ref(false)
 const setupPassword = ref('')
 const setupError = ref('')
-const qrCanvas = ref<HTMLCanvasElement | null>(null)
 
 const confirmCode = ref('')
 const enableLoading = ref(false)
@@ -1772,16 +1776,6 @@ async function startSetup() {
   try {
     const res = await settingsApi.setup2fa(setupPassword.value)
     setupData.value = res.data
-    await nextTick()
-    if (qrCanvas.value) {
-      const style = getComputedStyle(document.documentElement)
-      const fg = style.getPropertyValue('--fg').trim() || '#e0e0e0'
-      const bg = style.getPropertyValue('--bg-card').trim() || '#111111'
-      await QRCode.toCanvas(qrCanvas.value, res.data.otpauth_uri, {
-        width: 180,
-        color: { dark: fg, light: bg },
-      })
-    }
   } catch (e: any) {
     setupError.value = e.response?.data?.detail || t('ui.could_not_start_2fa_setup')
   } finally {
@@ -2786,7 +2780,7 @@ onMounted(async () => {
 
 .qr-block { display: flex; flex-direction: column; gap: 8px; }
 .step-label { font-size: 11px; font-weight: 500; color: var(--fg); }
-.qr-canvas { border-radius: 6px; }
+.totp-qr { display: block; max-width: 100%; height: auto; align-self: flex-start; }
 
 .manual-entry { margin-top: 4px; }
 .manual-entry summary { font-size: 10px; color: var(--fg-muted); cursor: pointer; }

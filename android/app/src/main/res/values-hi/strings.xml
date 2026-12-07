@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">सिस्टम फ़ाइल सिस्टम</string>
     <string name="ui_fmt_storage_used_of_total">%2$s में से %1$s उपयोग में</string>
     <string name="ui_paste_full_pairing_code">युग्मित डिवाइस से पूरा पेयरिंग कोड कॉपी करके ऐप में पेस्ट करें।</string>
+    <string name="ui_chooser_card_transparency">सर्वर कार्ड की पारदर्शिता</string>
+    <string name="ui_allow_unlocked_screenshots">ऐप अनलॉक होने पर स्क्रीनशॉट लेने दें</string>
 </resources>

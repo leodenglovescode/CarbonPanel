@@ -2,6 +2,7 @@ package dev.carbonpanel.security
 
 import android.app.Activity
 import android.app.KeyguardManager
+import android.os.Build
 import android.view.WindowManager
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.biometric.BiometricManager
@@ -22,6 +23,9 @@ class AppLock(private val activity: FragmentActivity) {
     private var session by mutableStateOf(AppLockSession(prefs.biometricLockEnabled))
     val enabled: Boolean get() = session.enabled
     val locked: Boolean get() = session.locked
+    var allowUnlockedScreenshots by mutableStateOf(prefs.allowUnlockedScreenshots)
+        private set
+    private var foreground = false
     var error by mutableStateOf<String?>(null)
         private set
     var busy by mutableStateOf(false)
@@ -64,8 +68,15 @@ class AppLock(private val activity: FragmentActivity) {
     init { updateSecureWindow() }
 
     fun resume() {
+        foreground = true
+        updateSecureWindow()
         canEnable = biometricsAvailable()
         if (locked && !busy && error == null) unlock()
+    }
+
+    fun pause() {
+        foreground = false
+        updateSecureWindow()
     }
 
     fun background() {
@@ -88,6 +99,12 @@ class AppLock(private val activity: FragmentActivity) {
             return
         }
         authenticate(if (value) AppLockSession.Action.Enable else AppLockSession.Action.Disable)
+    }
+
+    fun setScreenshotsAllowed(allow: Boolean) {
+        prefs.allowUnlockedScreenshots = allow
+        allowUnlockedScreenshots = allow
+        updateSecureWindow()
     }
 
     fun unlock() {
@@ -163,7 +180,13 @@ class AppLock(private val activity: FragmentActivity) {
     }
 
     private fun updateSecureWindow() {
-        if (enabled) activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
-        else activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (session.requiresSecureWindow(foreground, allowUnlockedScreenshots)) {
+            activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            activity.window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            activity.setRecentsScreenshotEnabled(!enabled)
+        }
     }
 }

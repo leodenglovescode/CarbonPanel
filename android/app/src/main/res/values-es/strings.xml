@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">Sistema de archivos del sistema</string>
     <string name="ui_fmt_storage_used_of_total">%1$s usados de %2$s</string>
     <string name="ui_paste_full_pairing_code">Copia el código de vinculación completo de Dispositivos vinculados y pégalo en la aplicación.</string>
+    <string name="ui_chooser_card_transparency">Transparencia de las tarjetas de servidor</string>
+    <string name="ui_allow_unlocked_screenshots">Permitir capturas de pantalla con la app desbloqueada</string>
 </resources>

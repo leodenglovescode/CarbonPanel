@@ -17,6 +17,8 @@ Monitor CPU, memory, GPU, disks, network traffic, and processes from a web
 browser or the native Android app. Manage services and sites, browse files,
 and install panel updates from the web interface.
 
+[<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/dev.carbonpanel/)
+
 ![CarbonPanel demo dashboard with fictional server data and placeholder quick links](assets/screenshots/carbonpanel-web-demo.png)
 
 *Released web interface with simulated metrics, storage, and placeholder links. Frosted panels over an original sample space background; no live server data or third-party project icons.*
@@ -70,7 +72,8 @@ and [NAS compatibility guide](docs/NAS.md) for capabilities and limitations.
 
 ## Android app
 
-Download the APK from [GitHub Releases](https://github.com/leodenglovescode/CarbonPanel/releases/latest).
+Install CarbonPanel from [F-Droid](https://f-droid.org/packages/dev.carbonpanel/)
+or download the APK from [GitHub Releases](https://github.com/leodenglovescode/CarbonPanel/releases/latest).
 
 To connect, open **Settings → Account & security → Paired Devices** in the web
 panel and scan the pairing QR code with the Android app. Pairing supports
@@ -87,8 +90,7 @@ lock is available in App settings, with the device screen-lock credential as a f
 
 ![Android app screenshots using demo data](assets/store/screenshots/contact-sheet.png)
 
-[F-Droid submission](https://gitlab.com/fdroid/fdroiddata/-/merge_requests/56044)
-· [Android setup and development](android/README.md)
+[Android setup and development](android/README.md)
 
 ## Updating
 

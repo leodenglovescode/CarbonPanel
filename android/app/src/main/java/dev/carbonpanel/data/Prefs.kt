@@ -135,6 +135,14 @@ class Prefs internal constructor(
         get() = prefs.getBoolean("biometric_lock_enabled", false)
         set(value) { check(prefs.edit().putBoolean("biometric_lock_enabled", value).commit()) }
 
+    var allowUnlockedScreenshots: Boolean
+        get() = prefs.getBoolean("allow_unlocked_screenshots", false)
+        set(value) = prefs.edit().putBoolean("allow_unlocked_screenshots", value).apply()
+
+    var chooserCardTransparency: Int
+        get() = prefs.getInt("chooser_card_transparency", 25).coerceIn(0, 90)
+        set(value) = prefs.edit().putInt("chooser_card_transparency", value.coerceIn(0, 90)).apply()
+
     var token: String?
         get() = prefs.getString(scoped(KEY_TOKEN), null)
         set(v) = prefs.edit().putString(scoped(KEY_TOKEN), v).apply()
