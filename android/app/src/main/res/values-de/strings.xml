@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">Systemdateisystem</string>
     <string name="ui_fmt_storage_used_of_total">%1$s von %2$s belegt</string>
     <string name="ui_paste_full_pairing_code">Kopiere den vollständigen Kopplungscode unter „Gekoppelte Geräte“ und füge ihn in die App ein.</string>
+    <string name="ui_chooser_card_transparency">Transparenz der Serverkarten</string>
+    <string name="ui_allow_unlocked_screenshots">Screenshots nach dem Entsperren erlauben</string>
 </resources>

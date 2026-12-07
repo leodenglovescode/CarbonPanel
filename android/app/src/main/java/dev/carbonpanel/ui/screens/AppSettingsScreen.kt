@@ -8,9 +8,8 @@ import androidx.core.os.LocaleListCompat
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
-import coil.compose.AsyncImage
-import coil.request.ImageRequest
 import dev.carbonpanel.data.ChooserBackground
+import dev.carbonpanel.data.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -20,7 +19,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
@@ -49,6 +51,8 @@ import dev.carbonpanel.ui.components.LocalizedText as Text
 import dev.carbonpanel.ui.theme.AccentChoice
 import dev.carbonpanel.ui.theme.ThemeMode
 import dev.carbonpanel.security.AppLock
+import java.text.NumberFormat
+import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -63,8 +67,10 @@ fun AppSettingsScreen(
     onRemove: (String) -> Unit,
 ) {
     val context = LocalContext.current
+    val prefs = remember(context) { Prefs.get(context) }
     val scope = rememberCoroutineScope()
     var chooserVersion by remember { mutableStateOf(ChooserBackground.version(context)) }
+    var chooserTransparency by remember { mutableFloatStateOf(prefs.chooserCardTransparency.toFloat()) }
     var chooserBusy by remember { mutableStateOf(false) }
     var chooserError by remember { mutableStateOf<String?>(null) }
     val choosePhoto = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
@@ -124,6 +130,28 @@ fun AppSettingsScreen(
                     if (!appLock.enabled && !appLock.canEnable) {
                         MonoText("Set up fingerprint or face unlock in Android settings first.")
                     }
+                    if (appLock.enabled) {
+                        Row(
+                            modifier = Modifier.toggleable(
+                                value = appLock.allowUnlockedScreenshots,
+                                enabled = !appLock.busy,
+                                role = Role.Switch,
+                                onValueChange = appLock::setScreenshotsAllowed,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                stringResource(R.string.ui_allow_unlocked_screenshots),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f),
+                            )
+                            Switch(
+                                checked = appLock.allowUnlockedScreenshots,
+                                enabled = !appLock.busy,
+                                onCheckedChange = null,
+                            )
+                        }
+                    }
                     appLock.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 }
             }
@@ -155,13 +183,36 @@ fun AppSettingsScreen(
             item {
                 PanelCard(Modifier.fillMaxWidth()) {
                     MonoText("Saved only on this phone. This photo is never uploaded or taken from a server.")
-                    if (chooserVersion > 0) AsyncImage(
-                        model = ImageRequest.Builder(context).data(ChooserBackground.file(context))
-                            .memoryCacheKey("local-chooser-$chooserVersion").build(),
-                        contentDescription = localizeUiText("Server chooser background preview"),
-                        modifier = Modifier.fillMaxWidth().height(100.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Crop,
-                    )
+                    if (chooserVersion > 0) {
+                        val colors = MaterialTheme.colorScheme
+                        val label = stringResource(R.string.ui_chooser_card_transparency)
+                        val locale = LocalConfiguration.current.locales[0]
+                        val percent = remember(locale) { NumberFormat.getPercentInstance(locale) }
+                        Box(Modifier.fillMaxWidth().height(100.dp)) {
+                            LocalChooserBackdrop(enabled = true, version = chooserVersion) {
+                                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    Surface(
+                                        shape = RoundedCornerShape(18.dp),
+                                        color = colors.surface.copy(alpha = 1f - chooserTransparency / 100f),
+                                        border = androidx.compose.foundation.BorderStroke(1.dp, colors.outlineVariant),
+                                    ) {
+                                        Text(stringResource(R.string.app_name), Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+                                    }
+                                }
+                            }
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            MonoText(label, Modifier.weight(1f))
+                            MonoText(percent.format(chooserTransparency / 100.0))
+                        }
+                        Slider(
+                            value = chooserTransparency,
+                            onValueChange = { chooserTransparency = it.roundToInt().toFloat() },
+                            onValueChangeFinished = { prefs.chooserCardTransparency = chooserTransparency.roundToInt() },
+                            valueRange = 0f..90f,
+                            modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
+                        )
+                    }
                     Row {
                         TextButton(enabled = !chooserBusy, onClick = {
                             choosePhoto.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))

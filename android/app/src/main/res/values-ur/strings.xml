@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">سسٹم کا فائل سسٹم</string>
     <string name="ui_fmt_storage_used_of_total">%2$s میں سے %1$s استعمال شدہ</string>
     <string name="ui_paste_full_pairing_code">جوڑا بنائے گئے آلات سے مکمل پیئرنگ کوڈ کاپی کر کے ایپ میں پیسٹ کریں۔</string>
+    <string name="ui_chooser_card_transparency">سرور کارڈز کی شفافیت</string>
+    <string name="ui_allow_unlocked_screenshots">ایپ غیر مقفل ہونے پر اسکرین شاٹس کی اجازت دیں</string>
 </resources>

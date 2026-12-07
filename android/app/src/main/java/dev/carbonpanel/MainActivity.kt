@@ -101,6 +101,11 @@ class MainActivity : AppCompatActivity() {
         if (::appLock.isInitialized) appLock.resume()
     }
 
+    override fun onPause() {
+        if (::appLock.isInitialized) appLock.pause()
+        super.onPause()
+    }
+
     override fun onStop() {
         if (::appLock.isInitialized) appLock.background()
         super.onStop()
@@ -121,9 +126,11 @@ private fun CarbonPanelRoot(appLock: AppLock) {
     val pairState by pairingViewModel.state.collectAsStateWithLifecycle()
 
     var chooserVersion by remember { mutableStateOf(dev.carbonpanel.data.ChooserBackground.version(context)) }
+    var chooserTransparency by remember { mutableStateOf(Prefs.get(context).chooserCardTransparency) }
     fun reload() {
         servers = Prefs.get(context).servers
         chooserVersion = dev.carbonpanel.data.ChooserBackground.version(context)
+        chooserTransparency = Prefs.get(context).chooserCardTransparency
     }
     fun open(id: String) {
         Prefs.get(context).activate(id)
@@ -175,7 +182,17 @@ private fun CarbonPanelRoot(appLock: AppLock) {
         adding = false
     }
 
-    CarbonTheme(mode = themeMode, accent = accent, hasBackdrop = showBackdrop || (chooserOpen && chooserVersion > 0), surfaceTransparency = if (serverOpen) backgrounds.surfaceTransparency else 0) {
+    val showChooserBackdrop = chooserOpen && chooserVersion > 0
+    CarbonTheme(
+        mode = themeMode,
+        accent = accent,
+        hasBackdrop = showBackdrop || showChooserBackdrop,
+        surfaceTransparency = when {
+            serverOpen -> backgrounds.surfaceTransparency
+            showChooserBackdrop -> chooserTransparency
+            else -> 0
+        },
+    ) {
         Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             key(sessionKey) {
                 Backdrop(enabled = showBackdrop, config = background, target = "android-app") {

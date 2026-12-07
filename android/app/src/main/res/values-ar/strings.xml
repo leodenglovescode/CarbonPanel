@@ -380,4 +380,6 @@
     <string name="ui_system_filesystem">نظام ملفات النظام</string>
     <string name="ui_fmt_storage_used_of_total">المستخدم %1$s من %2$s</string>
     <string name="ui_paste_full_pairing_code">انسخ رمز الاقتران الكامل من الأجهزة المقترنة والصقه في التطبيق.</string>
+    <string name="ui_chooser_card_transparency">شفافية بطاقات الخوادم</string>
+    <string name="ui_allow_unlocked_screenshots">السماح بلقطات الشاشة عند إلغاء القفل</string>
 </resources>
