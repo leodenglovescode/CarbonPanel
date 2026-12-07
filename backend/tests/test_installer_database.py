@@ -47,6 +47,7 @@ CURRENT_LINK="$1/current"
 PREVIOUS_LINK="$1/previous"
 BACKEND_SERVICE=carbonpanel-backend.service
 BACKEND_PORT=8788
+APP_PORT=8787
 printf 'root-created' > "$1/owner"
 backup_sqlite_db() { :; }
 save_release_sudoers() { :; }
@@ -55,6 +56,7 @@ switch_symlink() { :; }
 set_update_progress() { :; }
 run_database_tasks() { printf 'root-created' > "$ROOT/owner"; }
 chown_shared_db() { printf 'service-writable' > "$ROOT/owner"; }
+configure_selinux() { :; }
 write_nginx_config() { :; }
 write_backend_service() { :; }
 write_update_services() { :; }
@@ -71,6 +73,7 @@ service_command() {
   fi
 }
 wait_for_http() { return "$HEALTH_STATUS"; }
+curl() { printf 401; }
 ROOT="$1"
 HEALTH_STATUS="$2"
 '''

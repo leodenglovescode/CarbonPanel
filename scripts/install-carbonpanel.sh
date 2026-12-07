@@ -25,6 +25,9 @@ TLS_CERT="$TLS_DIR/cert.pem"
 TLS_KEY="$TLS_DIR/key.pem"
 NGINX_SITE="/etc/nginx/sites-available/carbonpanel.conf"
 NGINX_SITE_LINK="/etc/nginx/sites-enabled/carbonpanel.conf"
+NGINX_MANAGED_INCLUDE=false
+NGINX_MAIN_CONFIG="/etc/nginx/nginx.conf"
+PYTHON_BIN=python3
 BACKEND_SERVICE="carbonpanel-backend.service"
 UPDATE_CHECK_SERVICE="carbonpanel-update-check.service"
 UPDATE_CHECK_TIMER="carbonpanel-update-check.timer"
@@ -693,64 +696,133 @@ ensure_port_available() {
   fi
 }
 
+configure_distro() {
+  local ID="" VERSION_ID=""
+  . "${1:-/etc/os-release}"
+  DISTRO_VERSION="$VERSION_ID"
+  case "$ID" in
+    debian|ubuntu|linuxmint|pop|raspbian|devuan|kali) PACKAGE_FAMILY=apt ;;
+    fedora|rhel|centos|rocky|almalinux|ol) PACKAGE_FAMILY=dnf ;;
+    arch|manjaro|endeavouros) PACKAGE_FAMILY=pacman ;;
+    opensuse*|tumbleweed) PACKAGE_FAMILY=zypper ;;
+    *) die "Unsupported distribution: ${ID:-unknown}. Use Debian, Ubuntu, Fedora, RHEL, Arch, or openSUSE." ;;
+  esac
+
+  if [[ "$PACKAGE_FAMILY" != apt ]]; then
+    NGINX_SITE="/etc/nginx/carbonpanel.conf"
+    NGINX_SITE_LINK=""
+    NGINX_MANAGED_INCLUDE=true
+  fi
+}
+
+install_packages() {
+  case "$PACKAGE_FAMILY" in
+    apt) run_silent env DEBIAN_FRONTEND=noninteractive apt-get install -y "$@" ;;
+    dnf) run_silent dnf install -y "$@" ;;
+    pacman) run_silent pacman -S --needed --noconfirm "$@" ;;
+    zypper) run_silent zypper --non-interactive install --no-recommends "$@" ;;
+  esac
+}
+
+ensure_bootstrap_python() {
+  command_exists python3 && return 0
+  case "$PACKAGE_FAMILY" in
+    apt) run_silent apt-get update && install_packages python3 ;;
+    dnf|zypper) install_packages python3 ;;
+    pacman) install_packages python ;;
+  esac
+}
+
+select_backend_python() {
+  local candidate
+  for candidate in python3 python3.14 python3.13 python3.12 python3.11; do
+    if "$candidate" -c 'import sys, venv; sys.exit(sys.version_info < (3, 11))' 2>/dev/null; then
+      PYTHON_BIN="$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
 install_os_prerequisites() {
-  command_exists apt-get || die "Only apt-based systems are supported by this installer right now."
+  local -a core=(ca-certificates git sudo acl openssl)
+  command_exists curl || core+=(curl)
+  case "$PACKAGE_FAMILY" in
+    apt)
+      run_silent apt-get update || warn "Unable to refresh some apt package lists. Trying cached metadata."
+      install_packages "${core[@]}" python3 python3-pip python3-venv build-essential iproute2
+      if ! uses_systemd; then
+        install_packages init-system-helpers sysvinit-utils lsb-base
+      fi
+      ;;
+    dnf)
+      install_packages "${core[@]}" python3 python3-pip gcc make iproute shadow-utils
+      if ! select_backend_python; then
+        install_packages python3.12 python3.12-pip
+      fi
+      if command_exists getenforce && [[ "$(getenforce)" != Disabled ]]; then
+        install_packages policycoreutils-python-utils
+      fi
+      ;;
+    pacman)
+      # Never sync databases by themselves. Arch does not support partial upgrades.
+      install_packages "${core[@]}" python python-pip gcc make iproute2 shadow
+      ;;
+    zypper)
+      install_packages "${core[@]}" python3 gcc make iproute2 shadow
+      if ! select_backend_python; then
+        install_packages python312
+        select_backend_python || die "Python 3.11+ with venv support is required."
+      fi
+      local python_series
+      python_series="$("$PYTHON_BIN" -c 'import sys; print(f"{sys.version_info.major}{sys.version_info.minor}")')"
+      install_packages "python${python_series}-pip"
+      ;;
+  esac
 
-  export DEBIAN_FRONTEND=noninteractive
-  # Broken third-party repos (Docker, NVIDIA, Chrome, etc.) cause apt-get update
-  # to return exit code 100. Treat that as a warning — the cached lists are enough.
-  apt-get update -y 9>&- >/dev/null 2>&1 || warn "Some apt sources threw a tantrum — rolling with cached package lists, should be fine"
-  # Core utilities — safe to install unconditionally on any apt system.
-  run_silent apt-get install -y \
-    ca-certificates \
-    curl \
-    git \
-    python3 \
-    python3-pip \
-    python3-venv \
-    build-essential \
-    sudo \
-    acl
+  install_packages lvm2 smartmontools || warn "Storage tools unavailable; RAID sysfs monitoring still works."
+  command_exists nginx || install_packages nginx || die "Unable to install nginx."
 
-  if ! uses_systemd; then
-    run_silent apt-get install -y init-system-helpers sysvinit-utils lsb-base
-  fi
-  # Optional read-only storage tools; their absence is shown in the panel.
-  run_silent apt-get install -y lvm2 smartmontools || warn "Storage tools unavailable; RAID sysfs monitoring still works."
-
-  # nginx — skip if already present (nginx.org repo, BunkerWeb, OpenResty, etc. all conflict
-  # with Ubuntu's nginx package but provide a compatible binary).
-  if ! command_exists nginx; then
-    apt-get install -y nginx 9>&- >/dev/null 2>&1 || true
-  fi
-
-  # nodejs — skip if already present (NodeSource, nvm, volta, fnm all conflict
-  # with Ubuntu's nodejs package but provide a compatible binary).
+  # Keep existing Node.js installations, including ones from a custom repository.
   if ! command_exists node && ! command_exists nodejs; then
-    apt-get install -y nodejs 9>&- >/dev/null 2>&1 || true
+    case "$PACKAGE_FAMILY" in
+      dnf)
+        if [[ "${DISTRO_VERSION%%.*}" == 9 ]]; then
+          run_silent dnf module install -y nodejs:22 || install_packages nodejs npm
+        else
+          install_packages nodejs npm
+        fi
+        ;;
+      zypper) install_packages nodejs22 npm22 ;;
+      *) install_packages nodejs ;;
+    esac
   fi
-
-  # npm is bundled with NodeSource nodejs. Only fall back to the apt package
-  # on systems where nodejs was installed without npm (older Ubuntu apt nodejs).
   if ! command_exists npm; then
-    apt-get install -y npm 9>&- >/dev/null 2>&1 || true
+    if [[ "$PACKAGE_FAMILY" == zypper ]]; then
+      install_packages npm22
+    else
+      install_packages npm
+    fi
   fi
 
-  command_exists python3 || die "python3 is required."
-  python3 -c 'import sys; sys.exit(sys.version_info < (3, 11))' || die "Python 3.11+ is required, including on SysV systems."
+  select_backend_python || die "Python 3.11+ with venv support is required."
   command_exists git || die "git is required."
-  command_exists nginx || die "nginx is required — install nginx and try again."
-  command_exists node || command_exists nodejs || die "Node.js is required — install Node.js and try again."
-  command_exists npm || die "npm is required — install Node.js with npm included and try again."
+  command_exists nginx || die "nginx is required."
   local node_binary=node
   command_exists node || node_binary=nodejs
-  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' || die "A working Node.js 18+ is required to build the frontend. On old vendor kernels, use a compatible distribution build."
-
+  "$node_binary" -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)' ||
+    die "Node.js 18+ is required. Update Node.js through your distribution or an existing Node.js repository."
+  command_exists npm || die "npm is required."
 }
 
 ensure_service_account() {
+  if ! getent group "$SERVICE_GROUP" >/dev/null; then
+    run_silent groupadd --system "$SERVICE_GROUP"
+  fi
   if ! id -u "$SERVICE_USER" >/dev/null 2>&1; then
-    run_silent useradd --system --home "$INSTALL_ROOT" --shell /usr/sbin/nologin "$SERVICE_USER"
+    local nologin
+    nologin="$(command -v nologin)"
+    run_silent useradd --system --gid "$SERVICE_GROUP" --home "$INSTALL_ROOT" --shell "$nologin" "$SERVICE_USER"
   fi
   # Deliberately NOT in the docker group: docker-group membership is a
   # well-known root-equivalent privilege (bind-mount / into a container).
@@ -810,7 +882,7 @@ ADMIN_USERNAME=admin
 ADMIN_PASSWORD=$admin_password
 COOKIE_SECURE=true
 TLS_CERT_FILE=$TLS_CERT
-DATABASE_URL=sqlite+aiosqlite:////opt/carbonpanel/shared/carbonpanel.db
+DATABASE_URL=sqlite+aiosqlite:///$SHARED_DIR/carbonpanel.db
 CORS_ORIGINS='["https://127.0.0.1:$APP_PORT","https://localhost:$APP_PORT"]'
 METRICS_INTERVAL_SECONDS=1.0
 PROCESS_LIMIT=25
@@ -935,7 +1007,7 @@ build_release() {
   local release_dir="$1"
   BUILD_STEP_CURRENT=0
 
-  build_step 52 "Creating backend virtualenv" python3 -m venv "$release_dir/backend/.venv"
+  build_step 52 "Creating backend virtualenv" "$PYTHON_BIN" -m venv "$release_dir/backend/.venv"
   build_step 58 "Upgrading Python packaging tools" "$release_dir/backend/.venv/bin/pip" install --upgrade pip setuptools wheel
   build_step 66 "Installing backend dependencies" "$release_dir/backend/.venv/bin/pip" install -r "$release_dir/backend/requirements.lock"
   build_step 72 "Installing backend package" "$release_dir/backend/.venv/bin/pip" install --no-deps -e "$release_dir/backend"
@@ -945,13 +1017,18 @@ build_release() {
 
   run_silent install -m 0755 "$release_dir/scripts/install-carbonpanel.sh" "$CONTROL_SCRIPT"
   run_silent install -m 0755 "$release_dir/scripts/purge-releases.py" "$BIN_DIR/purge-releases.py"
+  if [[ "$NGINX_MANAGED_INCLUDE" == true ]]; then
+    run_silent install -m 0755 "$release_dir/scripts/nginx-include.py" "$BIN_DIR/nginx-include.py"
+  fi
   # $BIN_DIR isn't on PATH by default — symlink onto it so `carbonpanelctl`
   # works bare, as the README and systemd ExecStart units document.
   ln -sf "$CONTROL_SCRIPT" /usr/local/bin/carbonpanelctl
 }
 
 write_nginx_config() {
-  cat > "$NGINX_SITE" <<EOF
+  local candidate
+  candidate="$(mktemp)"
+  cat > "$candidate" <<EOF
 server {
     listen $APP_PORT ssl;
     listen [::]:$APP_PORT ssl;
@@ -1029,8 +1106,74 @@ server {
 }
 EOF
 
-  ln -sf "$NGINX_SITE" "$NGINX_SITE_LINK"
-  run_silent nginx -t
+  local result=0
+  install_nginx_site "$candidate" || result=$?
+  rm -f "$candidate"
+  return "$result"
+}
+
+install_nginx_site() (
+  local candidate="$1" backup active_path="${NGINX_SITE_LINK:-$NGINX_SITE}"
+  local main_path
+  backup="$(mktemp -d)" || return 1
+  trap 'rm -rf -- "$backup"' EXIT
+  [[ ! -e "$NGINX_SITE" && ! -L "$NGINX_SITE" ]] || cp -a "$NGINX_SITE" "$backup/site" || return 1
+  if [[ -n "$NGINX_SITE_LINK" && ( -e "$NGINX_SITE_LINK" || -L "$NGINX_SITE_LINK" ) ]]; then
+    cp -a "$NGINX_SITE_LINK" "$backup/link" || return 1
+  fi
+  if [[ "$NGINX_MANAGED_INCLUDE" == true ]]; then
+    main_path="$(readlink -f "$NGINX_MAIN_CONFIG")" || return 1
+    cp -a "$main_path" "$backup/main" || return 1
+  fi
+
+  if install -m 0644 "$candidate" "$NGINX_SITE" &&
+     { [[ -z "$NGINX_SITE_LINK" ]] || ln -sfn "$NGINX_SITE" "$NGINX_SITE_LINK"; } &&
+     { [[ "$NGINX_MANAGED_INCLUDE" != true ]] ||
+       "$PYTHON_BIN" "$BIN_DIR/nginx-include.py" add "$NGINX_MAIN_CONFIG" "$NGINX_SITE"; } &&
+     run_silent nginx -t &&
+     (set -o pipefail; nginx -T 2>/dev/null | grep -Fx "# configuration file $active_path:" >/dev/null); then
+    return 0
+  fi
+
+  rm -f "$NGINX_SITE"
+  if [[ -e "$backup/site" || -L "$backup/site" ]]; then cp -a "$backup/site" "$NGINX_SITE"; fi
+  if [[ -n "$NGINX_SITE_LINK" ]]; then
+    rm -f "$NGINX_SITE_LINK"
+    if [[ -e "$backup/link" || -L "$backup/link" ]]; then cp -a "$backup/link" "$NGINX_SITE_LINK"; fi
+  fi
+  if [[ -f "$backup/main" ]]; then cp -a "$backup/main" "$main_path"; fi
+  warn "nginx could not load the CarbonPanel server block. Previous nginx configuration restored."
+  return 1
+)
+
+configure_selinux() {
+  [[ "$PACKAGE_FAMILY" == dnf ]] || return 0
+  command_exists getenforce && [[ "$(getenforce)" != Disabled ]] || return 0
+  local frontend_rule tls_rule
+  # Match only CarbonPanel's static assets and TLS files, including future releases.
+  frontend_rule="$("$PYTHON_BIN" -c 'import re,sys; print(re.escape(sys.argv[1]))' "$RELEASES_DIR")/[^/]+/frontend/dist(/.*)?"
+  tls_rule="$("$PYTHON_BIN" -c 'import re,sys; print(re.escape(sys.argv[1]))' "$TLS_DIR")(/.*)?"
+  run_silent semanage fcontext -a -t httpd_sys_content_t "$frontend_rule" ||
+    run_silent semanage fcontext -m -t httpd_sys_content_t "$frontend_rule" || return 1
+  run_silent semanage fcontext -a -t httpd_config_t "$tls_rule" ||
+    run_silent semanage fcontext -m -t httpd_config_t "$tls_rule" || return 1
+  run_silent restorecon -R "$1/frontend/dist" "$TLS_DIR" || return 1
+
+  if ! semanage port -l | awk -v port="$APP_PORT" '
+    $1 == "http_port_t" && $2 == "tcp" {
+      for (i = 3; i <= NF; i++) {
+        gsub(/,/, "", $i)
+        n = split($i, bounds, "-")
+        if (port == bounds[1] || (n == 2 && port >= bounds[1] && port <= bounds[2])) found = 1
+      }
+    }
+    END { exit !found }
+  '; then
+    run_silent semanage port -a -t http_port_t -p tcp "$APP_PORT" || return 1
+  fi
+  if [[ "$(getsebool httpd_can_network_connect)" != *" on" ]]; then
+    run_silent setsebool -P httpd_can_network_connect on || return 1
+  fi
 }
 
 write_sysv_service() {
@@ -1426,7 +1569,12 @@ chown_shared_db() {
 }
 
 cleanup_old_releases() {
-  python3 "$BIN_DIR/purge-releases.py" "$INSTALL_ROOT" "$@"
+  local python="$CURRENT_LINK/backend/.venv/bin/python"
+  if [[ ! -x "$python" ]]; then
+    select_backend_python || return 1
+    python="$PYTHON_BIN"
+  fi
+  "$python" "$BIN_DIR/purge-releases.py" "$INSTALL_ROOT" "$@"
 }
 
 purge_old_releases() {
@@ -1509,18 +1657,22 @@ deploy_release() {
     return 1
   fi
 
-  # Do this before starting the backend: SQLite connections opened while the
-  # database belongs to root can remain read-only even after a later chown.
-  chown_shared_db
-  write_nginx_config
-  write_backend_service
-  write_update_services
-  run_silent service_command daemon-reload
-  set_update_progress 96 restarting "Restarting backend and validating health" true
-  run_silent service_command restart "$BACKEND_SERVICE"
-  run_silent service_command restart nginx
-
-  if ! wait_for_http "http://127.0.0.1:$BACKEND_PORT/docs"; then
+  # Validate both services. A healthy backend alone can hide nginx layout or
+  # SELinux proxy failures on the public listener.
+  if ! {
+    chown_shared_db &&
+    configure_selinux "$release_dir" &&
+    write_nginx_config &&
+    write_backend_service &&
+    write_update_services &&
+    run_silent service_command daemon-reload &&
+    set_update_progress 96 restarting "Restarting backend and validating health" true &&
+    run_silent service_command restart "$BACKEND_SERVICE" &&
+    run_silent service_command restart nginx &&
+    wait_for_http "http://127.0.0.1:$BACKEND_PORT/docs" &&
+    [[ "$(curl --noproxy '*' -ksS --max-time 5 -o /dev/null -w '%{http_code}' \
+      "https://127.0.0.1:$APP_PORT/api/v1/auth/me")" == 401 ]];
+  }; then
     restore_release_sudoers "$current_target"
     warn "Health check came back dead — rolling back to the last good version"
     set_update_progress 97 rollback "Health check failed; restoring previous release" false
@@ -1644,6 +1796,14 @@ check_for_updates() {
 }
 
 install_or_update() {
+  configure_distro
+  local package_manager="$PACKAGE_FAMILY"
+  [[ "$PACKAGE_FAMILY" != apt ]] || package_manager=apt-get
+  command_exists "$package_manager" || die "Required package manager $package_manager is missing."
+  if [[ "$PACKAGE_FAMILY" != apt ]]; then
+    uses_systemd || die "This distribution requires a running systemd installation."
+  fi
+  ensure_bootstrap_python || die "Could not install the installer’s Python dependency."
   local install_mode="$1"
   local source_type ref release_url release_id release_dir commit installed_at commit_time=""
   local manifest="" mirror_commit="" mirror_digest="" mirror_time=""
@@ -1745,7 +1905,7 @@ install_or_update() {
   log "Sniffing for port squatters on :${APP_PORT}..."
   ensure_port_available
   set_update_progress 18 system_dependencies "Installing system dependencies" false
-  log "Grabbing system dependencies from apt..."
+  log "Installing system dependencies with $PACKAGE_FAMILY..."
   install_os_prerequisites
   set_update_progress 32 service_account "Preparing the service account" false
   log "Conjuring the CarbonPanel service account..."
@@ -1956,6 +2116,7 @@ show_menu() {
 
 fix_carbonpanel() {
   require_root
+  configure_distro
 
   if [[ ! -d "$INSTALL_ROOT" ]]; then
     die "CarbonPanel does not appear to be installed (${INSTALL_ROOT} not found)."
@@ -1983,7 +2144,7 @@ fix_carbonpanel() {
   log "Checking system journal access..."
   ensure_journal_access
   if ! command_exists smartctl; then
-    run_silent apt-get install -y smartmontools || warn "smartctl unavailable; install smartmontools to read SMART."
+    install_packages smartmontools || warn "smartctl unavailable; install smartmontools to read SMART."
   fi
 
   # ── nginx log access (ACL, scoped — not the adm group) ────────────────────
@@ -2052,6 +2213,7 @@ fix_carbonpanel() {
 
 uninstall_carbonpanel() {
   require_root
+  configure_distro
 
   if [[ ! -d "$INSTALL_ROOT" ]]; then
     die "CarbonPanel does not appear to be installed (${INSTALL_ROOT} not found)."
@@ -2103,7 +2265,12 @@ uninstall_carbonpanel() {
 
   # Remove only CarbonPanel's nginx site config — nginx itself is not stopped or removed.
   log "Scrubbing our nginx footprint (nginx itself stays up)..."
-  rm -f "$NGINX_SITE" "$NGINX_SITE_LINK"
+  if [[ "$NGINX_MANAGED_INCLUDE" == true ]]; then
+    select_backend_python || die "Python 3.11+ is needed to remove the nginx include."
+    "$PYTHON_BIN" "$BIN_DIR/nginx-include.py" remove "$NGINX_MAIN_CONFIG" "$NGINX_SITE"
+  fi
+  rm -f "$NGINX_SITE"
+  [[ -z "$NGINX_SITE_LINK" ]] || rm -f "$NGINX_SITE_LINK"
   nginx -t >/dev/null 2>&1 && service_command reload nginx >/dev/null 2>&1 || true
 
   log "Revoking the sudo backstage pass..."

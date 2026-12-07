@@ -25,8 +25,11 @@ and install panel updates from the web interface.
 
 ## Install
 
-The native installer sets up CarbonPanel with nginx and a systemd or SysV
-service. Requires root, Debian/Ubuntu, Python 3.11+, and Node.js 18+.
+The native installer requires root and sets up CarbonPanel with nginx.
+It supports Debian and Ubuntu, Fedora, CentOS Stream and other RHEL-family
+distributions, Arch Linux, and openSUSE. Debian-family installations support
+systemd or SysV init. The other families require systemd. The host's package
+repositories or existing installations must provide Python 3.11+ and Node.js 18+.
 
 ```bash
 curl -fsSL https://downloads.carbonpanel.org/install.sh | sudo bash
@@ -35,6 +38,10 @@ curl -fsSL https://downloads.carbonpanel.org/install.sh | sudo bash
 When already logged in as root, omit `sudo`.
 If the download host is unreachable, use `https://carbonpanel.org/install.sh`
 in the same command.
+On enforcing Fedora and RHEL-family systems, the installer labels the nginx
+port and CarbonPanel's static files and enables nginx's SELinux network access
+for proxying. To make the panel reachable from other devices, allow TCP 8787
+in the appropriate host firewall zone.
 The installer and updater try the CarbonPanel mirror first for the official
 `master` branch, then use GitHub if the mirror is unavailable or outdated.
 Explicit older tags and other branches are fetched from their Git repository.
