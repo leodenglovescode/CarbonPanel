@@ -29,12 +29,12 @@ The native installer sets up CarbonPanel with nginx and a systemd or SysV
 service. Requires root, Debian/Ubuntu, Python 3.11+, and Node.js 18+.
 
 ```bash
-carbonpanel_installer="$(curl -fsSL --connect-timeout 5 --max-time 20 https://downloads.carbonpanel.org/install.sh)" ||
-  carbonpanel_installer="$(curl -fsSL https://carbonpanel.org/install.sh)"
-[ -n "$carbonpanel_installer" ] && printf '%s\n' "$carbonpanel_installer" | sudo bash
+curl -fsSL https://downloads.carbonpanel.org/install.sh | sudo bash
 ```
 
 When already logged in as root, omit `sudo`.
+If the download host is unreachable, use `https://carbonpanel.org/install.sh`
+in the same command.
 The installer and updater try the CarbonPanel mirror first for the official
 `master` branch, then use GitHub if the mirror is unavailable or outdated.
 Explicit older tags and other branches are fetched from their Git repository.
