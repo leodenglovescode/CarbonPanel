@@ -14,6 +14,29 @@ def function(name):
     return re.search(rf'^{name}\(\) \{{\n.*?^\}}', INSTALLER.read_text(), re.M | re.S)[0]
 
 
+def run_distro_configuration(tmp_path, distro, version, bases='', managers=()):
+    release = tmp_path / 'os-release'
+    release.write_text(f'ID={distro}\nVERSION_ID="{version}"\nID_LIKE="{bases}"\n')
+    commands = ('distro_package_family', 'detect_distro_family', 'configure_distro', 'install_packages')
+    script = '\n'.join(map(function, commands)) + '''
+run_package_command() { printf '%s\\n' "$*"; }
+warn() { printf '%s\\n' "$*" >&2; }
+die() { printf '%s\\n' "$*" >&2; exit 1; }
+test_package_managers="$2"
+command_exists() { [[ " $test_package_managers " == *" $1 "* ]]; }
+NGINX_SITE=/etc/nginx/sites-available/carbonpanel.conf
+NGINX_SITE_LINK=/etc/nginx/sites-enabled/carbonpanel.conf
+NGINX_MANAGED_INCLUDE=false
+configure_distro "$1"
+printf '%s\\n' "$PACKAGE_FAMILY" "$NGINX_SITE" "$NGINX_MANAGED_INCLUDE"
+install_packages example
+'''
+    return subprocess.run(
+        ['bash', '-eu', '-c', script, 'test', str(release), ' '.join(managers)],
+        capture_output=True, text=True,
+    )
+
+
 @pytest.mark.parametrize(('distro', 'version', 'family', 'command'), [
     ('ubuntu', '24.04', 'apt', 'apt-get'),
     ('debian', '13', 'apt', 'apt-get'),
@@ -27,19 +50,9 @@ def function(name):
     ('opensuse-tumbleweed', '', 'zypper', 'zypper --non-interactive install --no-recommends example'),
 ])
 def test_dispatches_packages_and_uses_distro_nginx_layout(tmp_path, distro, version, family, command):
-    release = tmp_path / 'os-release'
-    release.write_text(f'ID={distro}\nVERSION_ID="{version}"\n')
-    script = '\n'.join(map(function, ('configure_distro', 'install_packages'))) + '''
-run_package_command() { printf '%s\\n' "$*"; }
-die() { printf '%s\\n' "$*" >&2; exit 1; }
-NGINX_SITE=/etc/nginx/sites-available/carbonpanel.conf
-NGINX_SITE_LINK=/etc/nginx/sites-enabled/carbonpanel.conf
-NGINX_MANAGED_INCLUDE=false
-configure_distro "$1"
-printf '%s\\n' "$PACKAGE_FAMILY" "$NGINX_SITE" "$NGINX_MANAGED_INCLUDE"
-install_packages example
-'''
-    output = subprocess.check_output(['bash', '-eu', '-c', script, 'test', str(release)], text=True)
+    result = run_distro_configuration(tmp_path, distro, version)
+    assert result.returncode == 0, result.stderr
+    assert not result.stderr
     expected_site = '/etc/nginx/sites-available/carbonpanel.conf' if family == 'apt' else '/etc/nginx/carbonpanel.conf'
     if command == 'apt-get':
         command = (
@@ -47,7 +60,32 @@ install_packages example
             '-o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20 '
             '-o DPkg::Lock::Timeout=60 install -y example'
         )
-    assert output.splitlines() == [family, expected_site, str(family != 'apt').lower(), command]
+    assert result.stdout.splitlines() == [family, expected_site, str(family != 'apt').lower(), command]
+
+
+@pytest.mark.parametrize(('distro', 'bases', 'managers', 'expected'), [
+    ('opencloudos', 'opencloudos', ('dnf',), 'dnf'),
+    ('custom-rpm', 'rhel fedora', ('apt-get', 'dnf'), 'dnf'),
+    ('custom-suse', 'rpm suse', ('dnf', 'zypper'), 'zypper'),
+    ('custom', '', ('apt-get',), 'apt'),
+    ('custom', 'unrecognized', ('pacman',), 'pacman'),
+])
+def test_warns_and_continues_on_other_distros(tmp_path, distro, bases, managers, expected):
+    result = run_distro_configuration(tmp_path, distro, '9.4', bases, managers)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.splitlines()[0] == expected
+    assert f'limited testing on {distro}. Continuing with {expected}.' in result.stderr
+
+
+@pytest.mark.parametrize(('managers', 'error'), [
+    ((), 'Could not find apt-get, dnf, pacman, or zypper'),
+    (('apt-get', 'dnf'), 'Could not identify the system package manager'),
+])
+def test_unidentified_package_manager_does_not_install(tmp_path, managers, error):
+    result = run_distro_configuration(tmp_path, 'custom', '', managers=managers)
+    assert result.returncode == 1
+    assert not result.stdout
+    assert error in result.stderr
 
 
 @pytest.mark.parametrize('system_failure', ('old', 'missing-pip'))

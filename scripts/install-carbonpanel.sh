@@ -699,16 +699,54 @@ ensure_port_available() {
   fi
 }
 
-configure_distro() {
-  local ID=""
-  . "${1:-/etc/os-release}"
-  case "$ID" in
-    debian|ubuntu|linuxmint|pop|raspbian|devuan|kali) PACKAGE_FAMILY=apt ;;
-    fedora|rhel|centos|rocky|almalinux|ol) PACKAGE_FAMILY=dnf ;;
-    arch|manjaro|endeavouros) PACKAGE_FAMILY=pacman ;;
-    opensuse*|tumbleweed) PACKAGE_FAMILY=zypper ;;
-    *) die "Unsupported distribution: ${ID:-unknown}. Use Debian, Ubuntu, Fedora, RHEL, Arch, or openSUSE." ;;
+distro_package_family() {
+  case "$1" in
+    debian|ubuntu|linuxmint|pop|raspbian|devuan|kali) printf 'apt\n' ;;
+    fedora|rhel|centos|rocky|almalinux|ol) printf 'dnf\n' ;;
+    arch|manjaro|endeavouros) printf 'pacman\n' ;;
+    opensuse*|suse|tumbleweed) printf 'zypper\n' ;;
+    *) return 1 ;;
   esac
+}
+
+detect_distro_family() {
+  local base family manager
+  local -a bases available=()
+  read -r -a bases <<< "$1"
+  for base in "${bases[@]}"; do
+    family="$(distro_package_family "$base")" || continue
+    manager="$family"
+    [[ "$family" != apt ]] || manager=apt-get
+    if command_exists "$manager"; then
+      printf '%s\n' "$family"
+      return 0
+    fi
+  done
+  for manager in apt-get dnf pacman zypper; do
+    if command_exists "$manager"; then
+      available+=("$manager")
+    fi
+  done
+  if (( ${#available[@]} == 1 )); then
+    printf '%s\n' "${available[0]%-get}"
+  elif (( ${#available[@]} == 0 )); then
+    die "Could not find apt-get, dnf, pacman, or zypper on this host."
+  else
+    die "Could not identify the system package manager from ${available[*]}."
+  fi
+}
+
+configure_distro() {
+  local ID="" ID_LIKE=""
+  . "${1:-/etc/os-release}"
+  if ! PACKAGE_FAMILY="$(distro_package_family "$ID")"; then
+    if [[ "$ID" == opencloudos ]] && command_exists dnf; then
+      PACKAGE_FAMILY=dnf
+    else
+      PACKAGE_FAMILY="$(detect_distro_family "$ID_LIKE")" || return 1
+    fi
+    warn "CarbonPanel has limited testing on ${ID:-this distribution}. Continuing with $PACKAGE_FAMILY."
+  fi
 
   if [[ "$PACKAGE_FAMILY" != apt ]]; then
     NGINX_SITE="/etc/nginx/carbonpanel.conf"

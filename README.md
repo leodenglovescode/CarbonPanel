@@ -29,6 +29,8 @@ The native installer requires root and sets up CarbonPanel with nginx.
 It supports Debian and Ubuntu, Fedora, CentOS Stream and other RHEL-family
 distributions, Arch Linux, and openSUSE. Debian-family installations support
 systemd or SysV init. The other families require systemd.
+OpenCloudOS and other distributions with a recognized package manager can
+continue with a compatibility warning.
 Across those families, the installer checks for working Python 3.11+ with
 venv and pip, and Node.js 18+ with npm. When either check fails, it can
 download Python 3.12 or Node.js 22 into CarbonPanel's own install directory
