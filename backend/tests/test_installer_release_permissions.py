@@ -38,6 +38,7 @@ BUILD_STEP_CURRENT=0
 BUILD_STEP_TOTAL=1
 set_update_progress() { :; }
 log() { :; }
+ensure_bootstrap_git() { command -v git >/dev/null; }
 die() { echo "$*" >&2; exit 1; }
 umask "$2"
 release="$RELEASES_DIR/test-release"

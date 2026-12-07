@@ -14,7 +14,7 @@ INSTALLER = Path(__file__).resolve().parents[2] / 'scripts/install-carbonpanel.s
 FUNCTIONS = (
     'json_query', 'read_json_file_field', 'uses_panel_mirror',
     'panel_mirror_metadata', 'fetch_mirror_source', 'github_ref_commit',
-    'lookup_panel_revision', 'fetch_bootstrap_source',
+    'lookup_panel_revision', 'fetch_bootstrap_source', 'ensure_bootstrap_git',
 )
 
 
@@ -49,7 +49,7 @@ def panel_sources(tmp_path):
     return github_commit, mirror_commit, archive
 
 
-@pytest.mark.parametrize('scenario', ['healthy', 'unreachable', 'corrupt', 'stale', 'custom'])
+@pytest.mark.parametrize('scenario', ['healthy', 'unreachable', 'corrupt', 'stale', 'custom', 'no-git'])
 def test_mirror_first_and_github_fallback(tmp_path, panel_sources, scenario):
     github_commit, mirror_commit, archive = panel_sources
     manifest = {
@@ -75,6 +75,14 @@ PANEL_MIRROR_URL=https://mirror.example
 CURRENT_LINK="$1/current"
 log() { :; }
 warn() { :; }
+PACKAGE_FAMILY=apt
+command_exists() { [[ "$SCENARIO" != no-git ]]; }
+refresh_apt_indexes() { touch "$FIXTURES/apt-refreshed"; }
+install_packages() { [[ "$1" == git && -f "$FIXTURES/apt-refreshed" ]] && touch "$FIXTURES/git-installed"; }
+git() {
+  [[ "$SCENARIO" != no-git || -f "$FIXTURES/git-installed" ]] || return 127
+  command git "$@"
+}
 if [[ "$2" == custom ]]; then REPO_URL="file://$1/github"; fi
 curl() {
   local arg out=""
@@ -85,7 +93,7 @@ curl() {
     esac
     shift
   done
-  [[ "$SCENARIO" == unreachable ]] && return 22
+  [[ "$SCENARIO" == unreachable || "$SCENARIO" == no-git ]] && return 22
   if [[ -n "$out" ]]; then cp "$FIXTURES/mirror.tar.gz" "$out"; fi
 }
 export FIXTURES="$1" SCENARIO="$2"
@@ -102,3 +110,4 @@ fetch_bootstrap_source "$1/destination" master "$commit" "$digest" "$commit_time
     install = tmp_path / 'destination/scripts/install-carbonpanel.sh'
     assert ('mirrored' in install.read_text()) == supported
     assert install.stat().st_mode & 0o004
+    assert (tmp_path / 'git-installed').exists() == (scenario == 'no-git')
