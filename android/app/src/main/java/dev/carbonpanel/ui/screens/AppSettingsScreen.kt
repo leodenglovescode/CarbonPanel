@@ -3,8 +3,6 @@ package dev.carbonpanel.ui.screens
 import dev.carbonpanel.R
 import androidx.compose.ui.res.stringResource
 import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.appcompat.app.AppCompatDelegate
-import androidx.core.os.LocaleListCompat
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.ui.platform.LocalContext
@@ -299,51 +297,6 @@ private fun AccentSwatch(choice: AccentChoice, selected: Boolean, onClick: () ->
             .border(2.dp, outline, CircleShape), contentAlignment = Alignment.Center) {
             if (choice == AccentChoice.Dynamic) {
                 Text("You", style = MaterialTheme.typography.labelSmall, color = Color.Black)
-            }
-        }
-    }
-}
-
-private val appLanguages = listOf(
-    "en" to "English",
-    "zh" to "简体中文",
-    "hi" to "हिन्दी",
-    "es" to "Español",
-    "ar" to "العربية",
-    "fr" to "Français",
-    "bn" to "বাংলা",
-    "pt" to "Português",
-    "id" to "Bahasa Indonesia",
-    "ur" to "اردو",
-    "ru" to "Русский",
-    "de" to "Deutsch",
-)
-
-@Composable
-private fun LanguageSetting() {
-    val system = localizeUiText("System language")
-    val options = listOf("" to system) + appLanguages
-    val activeTag = AppCompatDelegate.getApplicationLocales()[0]?.toLanguageTag()?.substringBefore('-').orEmpty()
-    var expanded by remember { mutableStateOf(false) }
-
-    PanelCard(Modifier.fillMaxWidth()) {
-        SectionLabel("Language")
-        Box {
-            OutlinedButton(onClick = { expanded = true }) {
-                MaterialText(
-                    options.firstOrNull { (tag, _) -> tag == activeTag }?.second ?: system
-                )
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { (tag, name) ->
-                    DropdownMenuItem(
-                        text = { MaterialText(name) },
-                        onClick = {
-                            expanded = false
-                            AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
-                        },
-                    )
-                }
             }
         }
     }
