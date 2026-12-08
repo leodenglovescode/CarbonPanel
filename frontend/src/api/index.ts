@@ -89,6 +89,7 @@ export interface UserInfo {
   username: string
   totp_enabled: boolean
   onboarding_completed: boolean
+  onboarding_credentials_saved: boolean
 }
 
 export interface TOTPSetupResponse {
@@ -118,7 +119,12 @@ export const authApi = {
     api.post<{ success: boolean }>('/auth/login/totp', { session_token, totp_code }),
   me: () => api.get<UserInfo>('/auth/me'),
   logout: () => api.post('/auth/logout'),
-  completeOnboarding: () => api.post('/auth/onboarding/complete'),
+  saveOnboardingProfile: (new_username?: string, new_password?: string) =>
+    api.put<UserInfo>('/auth/onboarding/profile', { new_username, new_password }),
+  startOnboarding2fa: () => api.post<TOTPSetupResponse>('/auth/onboarding/2fa/setup'),
+  enableOnboarding2fa: (totp_code: string) =>
+    api.post<UserInfo>('/auth/onboarding/2fa/enable', { totp_code }),
+  completeOnboarding: () => api.post<UserInfo>('/auth/onboarding/complete'),
 }
 
 export const passkeysApi = {

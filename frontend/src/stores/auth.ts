@@ -1,13 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import { authApi } from '@/api'
-
-export interface UserInfo {
-  id: string
-  username: string
-  totp_enabled: boolean
-  onboarding_completed: boolean
-}
+import { authApi, type UserInfo } from '@/api'
 
 export const useAuthStore = defineStore('auth', () => {
   const user = ref<UserInfo | null>(null)

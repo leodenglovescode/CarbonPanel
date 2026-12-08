@@ -22,6 +22,7 @@ from app.models.user import User
 from app.schemas.auth import (
     ChangeProfileRequest,
     LoginRequest,
+    ProfileChanges,
     TOTPRequiredResponse,
     TOTPSetupResponse,
 )
@@ -137,6 +138,18 @@ async def login(
     )
     if result.rowcount != 1:
         raise ValueError("Invalid username or password")
+    # Older versions could save new credentials and lose the browser session
+    # before recording wizard progress. Resume after that step on sign-in.
+    if (
+        user.onboarding_completed_at is None
+        and user.onboarding_credentials_saved_at is None
+        and settings.admin_password != "changeme"
+        and (
+            request.username != settings.admin_username
+            or request.password != settings.admin_password
+        )
+    ):
+        user.onboarding_credentials_saved_at = datetime.now(timezone.utc)
     if challenge:
         session_token = create_access_token(
             user_id=user.id,
@@ -223,10 +236,14 @@ async def login_totp(
     return token
 
 
-async def setup_2fa(user: User, db: AsyncSession) -> TOTPSetupResponse:
+async def setup_2fa(
+    user: User, db: AsyncSession, *, resume_pending: bool = False,
+) -> TOTPSetupResponse:
     if user.totp_enabled:
         raise ValueError("Disable existing 2FA before configuring a new authenticator")
-    secret = pyotp.random_base32()
+    secret = user.pending_totp_secret if resume_pending else None
+    if secret is None:
+        secret = pyotp.random_base32()
     totp = pyotp.TOTP(secret)
     uri = totp.provisioning_uri(name=user.username, issuer_name="CarbonPanel")
 
@@ -235,8 +252,8 @@ async def setup_2fa(user: User, db: AsyncSession) -> TOTPSetupResponse:
     img.save(buf, format="PNG")
     qr_b64 = base64.b64encode(buf.getvalue()).decode()
 
-    user.pending_totp_secret = secret
-    db.add(user)
+    if user.pending_totp_secret != secret:
+        user.pending_totp_secret = secret
     await db.commit()
 
     return TOTPSetupResponse(secret=secret, otpauth_uri=uri, qr_png_b64=qr_b64)
@@ -313,6 +330,14 @@ async def enable_2fa(
     db: AsyncSession,
 ) -> None:
     await verify_step_up(db, user, current_password)
+    await confirm_2fa_setup(user, totp_code, keep_jti, db)
+
+
+async def confirm_2fa_setup(
+    user: User, totp_code: str, keep_jti: str | None, db: AsyncSession,
+) -> None:
+    if user.totp_enabled:
+        raise ValueError("2FA is already enabled")
     if not user.pending_totp_secret:
         raise ValueError("No pending TOTP setup. Call setup first.")
 
@@ -341,16 +366,7 @@ async def change_profile(
 ) -> str | None:
     await verify_step_up(db, user, request.current_password, request.current_totp_code)
 
-    if request.new_username:
-        result = await db.execute(select(User).where(User.username == request.new_username))
-        if result.scalar_one_or_none():
-            raise ValueError("Username already taken")
-        user.username = request.new_username
-
-    if request.new_password:
-        if len(request.new_password) < 8:
-            raise ValueError("New password must be at least 8 characters")
-        user.password_hash = hash_password(request.new_password)
+    await apply_profile_changes(user, request, db)
 
     if not (request.new_username or request.new_password):
         return None
@@ -361,6 +377,21 @@ async def change_profile(
     await _record_device(user.id, jti, ip_address, user_agent, db, device_id=device_id)
     await db.commit()
     return create_access_token(user.id, user.username, jti=jti)
+
+
+async def apply_profile_changes(user: User, request: ProfileChanges, db: AsyncSession) -> None:
+    if request.new_username and request.new_username != user.username:
+        result = await db.execute(select(User).where(User.username == request.new_username))
+        if result.scalar_one_or_none():
+            raise ValueError("Username already taken")
+        user.username = request.new_username
+
+    if request.new_password:
+        if request.new_password == "changeme":
+            raise ValueError("Choose a password other than the default")
+        user.password_hash = await to_thread.run_sync(
+            hash_password, request.new_password, limiter=_PASSWORD_WORKERS,
+        )
 
 
 async def disable_2fa(

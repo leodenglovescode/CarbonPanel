@@ -35,28 +35,13 @@
         <p class="step-desc">{{ t('ui.set_a_password_only_you_know_you_can_change') }}</p>
 
         <BaseInput
-          v-model="currentPassword"
-          :label="t('ui.current_password')"
-          id="ob-current-password"
-          type="password"
-          :placeholder="t('ui.the_one_from_first_install_txt')"
-          autocomplete="current-password"
-          autofocus
-        />
-        <BaseInput
-          v-if="auth.user?.totp_enabled"
-          v-model="currentTotp"
-          :label="t('ui.current_totp_code')"
-          inputmode="numeric"
-          maxlength="6"
-          required
-        />
-        <BaseInput
           v-model="newUsername"
           :label="t('ui.new_username_optional')"
           id="ob-new-username"
           :placeholder="auth.user?.username || 'admin'"
           autocomplete="username"
+          maxlength="64"
+          autofocus
         />
         <BaseInput
           v-model="newPassword"
@@ -77,7 +62,7 @@
         <p v-if="accountError" class="error-msg">{{ accountError }}</p>
 
         <div class="step-actions">
-          <button type="button" class="skip-btn" @click="next">{{ t('ui.skip_for_now') }}</button>
+          <button type="button" class="skip-btn" :disabled="accountLoading" @click="next">{{ t('ui.skip_for_now') }}</button>
           <BaseButton variant="primary" :disabled="accountLoading" style="flex:1; justify-content:center">
             {{ accountLoading ? t('settings.saving') : t('ui.save_continue') }}
           </BaseButton>
@@ -89,15 +74,7 @@
         <p class="step-desc">{{ t('ui.add_a_totp_authenticator_app_google_authenticator_authy_etc') }}</p>
 
         <div v-if="!setupData" class="setup-start">
-          <BaseInput
-            v-model="totpPassword"
-            :label="t('ui.current_password')"
-            id="ob-totp-password"
-            type="password"
-            autocomplete="current-password"
-            required
-          />
-          <BaseButton variant="ghost" :disabled="setupLoading || !totpPassword" @click="startTotpSetup">
+          <BaseButton variant="ghost" :disabled="setupLoading" @click="startTotpSetup">
             {{ setupLoading ? t('ui.loading') : t('ui.set_up_2fa') }}
           </BaseButton>
         </div>
@@ -136,13 +113,14 @@
         <p v-if="totpError" class="error-msg">{{ totpError }}</p>
 
         <div class="step-actions">
-          <button type="button" class="skip-btn" @click="next">{{ t('ui.skip_for_now') }}</button>
+          <button type="button" class="skip-btn" :disabled="setupLoading || totpLoading" @click="next">{{ t('ui.skip_for_now') }}</button>
         </div>
       </div>
 
       <div v-else class="step-panel">
         <h1 class="step-heading">{{ t('ui.you_re_all_set') }}</h1>
         <p class="step-desc">{{ t('ui.your_account_is_ready_head_to_the_dashboard_to') }}</p>
+        <p v-if="finishError" class="error-msg">{{ finishError }}</p>
         <div class="step-actions">
           <BaseButton variant="primary" :disabled="finishing" style="width:100%; justify-content:center" @click="finish">
             {{ finishing ? t('ui.finishing') : t('ui.go_to_dashboard') }}
@@ -157,7 +135,7 @@
 import { ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
-import { authApi, settingsApi, type TOTPSetupResponse } from '@/api'
+import { authApi, type TOTPSetupResponse } from '@/api'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import LanguageSelect from '@/components/ui/LanguageSelect.vue'
@@ -170,15 +148,13 @@ const router = useRouter()
 const auth = useAuthStore()
 
 const STEP_TITLES = ['ui.secure_your_account', 'ui.two_factor_auth', 'ui.all_set'] as const
-const step = ref(-1)
+const step = ref(auth.user?.totp_enabled ? 2 : auth.user?.onboarding_credentials_saved ? 1 : -1)
 
 function next() {
   if (step.value < STEP_TITLES.length - 1) step.value++
 }
 
 // Step 1: account
-const currentPassword = ref('')
-const currentTotp = ref('')
 const newUsername = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -186,16 +162,13 @@ const accountError = ref('')
 const accountLoading = ref(false)
 
 async function saveAccount() {
+  if (accountLoading.value) return
   accountError.value = ''
-  if (!currentPassword.value) {
-    accountError.value = t('ui.enter_your_current_password')
-    return
-  }
   if (!newUsername.value && !newPassword.value) {
     accountError.value = t('ui.set_a_new_username_or_password_or_skip_for')
     return
   }
-  if (newPassword.value && newPassword.value !== confirmPassword.value) {
+  if (newPassword.value !== confirmPassword.value) {
     accountError.value = t('ui.passwords_do_not_match')
     return
   }
@@ -205,17 +178,16 @@ async function saveAccount() {
   }
   accountLoading.value = true
   try {
-    await settingsApi.changeProfile(
-      currentPassword.value,
+    const { data } = await authApi.saveOnboardingProfile(
       newUsername.value || undefined,
       newPassword.value || undefined,
-      currentTotp.value || undefined,
     )
-    await auth.loadUser()
-    totpPassword.value = newPassword.value || currentPassword.value
+    auth.user = data
+    newPassword.value = confirmPassword.value = ''
     next()
   } catch (e: any) {
-    accountError.value = e.response?.data?.detail || t('ui.failed_to_save_changes')
+    const detail = e.response?.data?.detail
+    accountError.value = typeof detail === 'string' ? detail : t('ui.failed_to_save_changes')
   } finally {
     accountLoading.value = false
   }
@@ -224,7 +196,6 @@ async function saveAccount() {
 // Step 2: 2FA
 const setupData = ref<TOTPSetupResponse | null>(null)
 const setupLoading = ref(false)
-const totpPassword = ref('')
 const confirmCode = ref('')
 const totpError = ref('')
 const totpLoading = ref(false)
@@ -235,11 +206,11 @@ watch(confirmCode, (value) => {
 })
 
 async function startTotpSetup() {
-  if (!totpPassword.value) return
+  if (setupLoading.value) return
   setupLoading.value = true
   totpError.value = ''
   try {
-    const res = await settingsApi.setup2fa(totpPassword.value)
+    const res = await authApi.startOnboarding2fa()
     setupData.value = res.data
   } catch (e: any) {
     totpError.value = e.response?.data?.detail || t('ui.failed_to_start_2fa_setup')
@@ -253,8 +224,9 @@ async function confirmTotp() {
   totpError.value = ''
   totpLoading.value = true
   try {
-    await settingsApi.enable2fa(totpPassword.value, confirmCode.value)
-    await auth.loadUser()
+    const { data } = await authApi.enableOnboarding2fa(confirmCode.value)
+    auth.user = data
+    setupData.value = null
     next()
   } catch (e: any) {
     totpError.value = e.response?.data?.detail || t('ui.invalid_code_2')
@@ -266,12 +238,17 @@ async function confirmTotp() {
 
 // Finish
 const finishing = ref(false)
+const finishError = ref('')
 async function finish() {
+  if (finishing.value) return
   finishing.value = true
+  finishError.value = ''
   try {
-    await authApi.completeOnboarding()
-    await auth.loadUser()
-    router.push('/')
+    const { data } = await authApi.completeOnboarding()
+    auth.user = data
+    await router.replace('/')
+  } catch (e: any) {
+    finishError.value = e.response?.data?.detail || t('ui.failed_to_save_changes')
   } finally {
     finishing.value = false
   }

@@ -25,6 +25,7 @@ class User(Base):
     totp_failed_window: Mapped[int | None] = mapped_column(Integer, nullable=True)
     totp_failures: Mapped[int] = mapped_column(Integer, nullable=False, server_default="0")
     totp_last_step: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    onboarding_credentials_saved_at: Mapped[datetime | None] = mapped_column(DateTime)
     onboarding_completed_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(

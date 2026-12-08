@@ -21,6 +21,7 @@ class UserInfo(BaseModel):
     username: str
     totp_enabled: bool
     onboarding_completed: bool
+    onboarding_credentials_saved: bool
 
 
 class TOTPSetupResponse(BaseModel):
@@ -43,6 +44,14 @@ class SuccessResponse(BaseModel):
     success: bool = True
 
 
-class ChangeProfileRequest(StepUpRequest):
+class ProfileChanges(BaseModel):
     new_username: str | None = Field(default=None, min_length=1, max_length=64)
     new_password: str | None = Field(default=None, min_length=8, max_length=72)
+
+
+class ChangeProfileRequest(ProfileChanges, StepUpRequest):
+    pass
+
+
+class OnboardingTOTPRequest(BaseModel):
+    totp_code: str = Field(pattern=r"^\d{6}$")
