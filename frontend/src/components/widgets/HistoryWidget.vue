@@ -18,8 +18,24 @@
     <div v-if="!chart" class="no-data">{{ t('ui.collecting_data') }}</div>
     <div v-else dir="ltr">
       <div class="chart-area">
-        <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" preserveAspectRatio="none">
-          <path :d="chart.path" :stroke="lineColor" stroke-width="1.5" fill="none" />
+        <svg :viewBox="`0 0 ${W} ${H}`" class="chart-svg" preserveAspectRatio="none" aria-hidden="true">
+          <path
+            :d="gridPath"
+            class="chart-grid"
+            vector-effect="non-scaling-stroke"
+            fill="none"
+          />
+          <g ref="series">
+            <path
+              :d="chart.path"
+              :stroke="lineColor"
+              stroke-width="1.75"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              vector-effect="non-scaling-stroke"
+              fill="none"
+            />
+          </g>
         </svg>
         <div class="y-labels">
           <span>100%</span>
@@ -36,7 +52,8 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { usePreferredReducedMotion } from '@vueuse/core'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import type { HistoryPoint } from '@/types/metrics'
 import { useLocaleStore } from '@/stores/locale'
@@ -47,6 +64,8 @@ const props = defineProps<{ points: HistoryPoint[] }>()
 
 const W = 400
 const H = 80
+const Y_PAD = 2
+const gridPath = `M0,${Y_PAD}H${W}M0,${H / 2}H${W}M0,${H - Y_PAD}H${W}`
 const colors = { CPU: 'var(--accent)', MEM: 'var(--info)', GPU: 'var(--purple)' }
 type Tab = keyof typeof colors
 const selectedTab = ref<Tab>('CPU')
@@ -64,7 +83,9 @@ function timeLabel(seconds: number) {
 const chart = computed(() => {
   const points = props.points
   if (points.length < 2) return null
-  const start = points[0].ts
+  // Use one extra point to keep the line connected at the clipping edge
+  // while the oldest visible sample scrolls out of the chart.
+  const start = points[Math.max(0, points.length - 300)].ts
   const end = points[points.length - 1].ts
   if (end <= start) return null
 
@@ -79,14 +100,55 @@ const chart = computed(() => {
     }
 
     const x = ((point.ts - start) / (end - start)) * W
-    const y = H - (Math.max(0, Math.min(100, value)) / 100) * H
-    path += `${previous ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`
+    const y = H - Y_PAD - (Math.max(0, Math.min(100, value)) / 100) * (H - 2 * Y_PAD)
+    path += `${previous ? 'L' : 'M'}${x.toFixed(3)},${y.toFixed(2)}`
     if (previous) hasLine = true
     previous = true
   }
 
   return hasLine ? { start, end, path } : null
 })
+
+const series = ref<SVGGElement | null>(null)
+const reducedMotion = usePreferredReducedMotion()
+let frame = 0
+let visibleRange: { start: number; end: number } | null = null
+
+watch([chart, activeTab, reducedMotion], ([next, tab, motion], [previous, previousTab]) => {
+  cancelAnimationFrame(frame)
+  const group = series.value
+  const from = visibleRange
+  visibleRange = next
+  group?.removeAttribute('transform')
+  if (
+    !group || !from || !next || !previous || tab !== previousTab || motion === 'reduce'
+    || next.end <= previous.end || next.start < previous.start || next.start > previous.end
+  ) return
+
+  // Build the path only when data changes. Each frame moves the viewport
+  // across existing samples, so peaks retain their measured heights.
+  const duration = Math.min(900, (next.end - previous.end) * 750)
+  const started = performance.now()
+  const nextSpan = next.end - next.start
+  const draw = (now: number) => {
+    const progress = Math.max(0, Math.min(1, (now - started) / duration))
+    if (progress === 1) {
+      group.removeAttribute('transform')
+      visibleRange = next
+      return
+    }
+    const start = from.start + (next.start - from.start) * progress
+    const end = from.end + (next.end - from.end) * progress
+    const span = end - start
+    visibleRange = { start, end }
+    const offset = (next.start - start) * W / span
+    group.setAttribute('transform', `matrix(${nextSpan / span} 0 0 1 ${offset} 0)`)
+    frame = requestAnimationFrame(draw)
+  }
+  draw(started)
+}, { flush: 'post', immediate: true })
+
+onBeforeUnmount(() => cancelAnimationFrame(frame))
 </script>
 
 <style scoped>
@@ -97,7 +159,8 @@ const chart = computed(() => {
 .tab-btn:hover:not(.active) { color: var(--fg); }
 .no-data { font-size: 11px; color: var(--fg-muted); padding: 8px 0; }
 .chart-area { display: flex; gap: 6px; align-items: stretch; }
-.chart-svg { flex: 1; height: 80px; display: block; min-width: 0; }
+.chart-svg { flex: 1; height: 80px; display: block; min-width: 0; overflow: hidden; }
+.chart-grid { stroke: var(--fg-muted); stroke-opacity: 0.2; stroke-width: 1; }
 .y-labels { display: flex; flex-direction: column; justify-content: space-between; font-size: 9px; color: var(--fg-muted); text-align: right; width: 28px; }
 .time-labels { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; margin: 4px 34px 0 0; font-size: 9px; color: var(--fg-muted); }
 </style>
