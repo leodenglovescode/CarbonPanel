@@ -779,6 +779,14 @@
                   required
                 />
                 <BaseInput
+                  v-if="auth.user?.totp_enabled"
+                  v-model="credsForm.currentTotp"
+                  :label="t('ui.current_totp_code')"
+                  inputmode="numeric"
+                  maxlength="6"
+                  required
+                />
+                <BaseInput
                   v-model="credsForm.newUsername"
                   :label="t('ui.new_username_optional_2')"
                   id="new-username"
@@ -1049,7 +1057,7 @@
                     placeholder="https://panel.example.com"
                     @keyup.enter="addEndpoint"
                   />
-                  <button class="theme-btn" :disabled="!newEndpoint.trim()" @click="addEndpoint">
+                  <button class="theme-btn" :disabled="!newEndpoint.trim() || !pairAuthPassword || (auth.user?.totp_enabled && pairAuthTotp.length !== 6)" @click="addEndpoint">
                     {{ t('common.add') }}
                   </button>
                 </div>
@@ -1901,7 +1909,7 @@ const showChangeCreds = ref(false)
 const credsLoading = ref(false)
 const credsError = ref('')
 const credsSuccess = ref('')
-const credsForm = ref({ currentPassword: '', newUsername: '', newPassword: '' })
+const credsForm = ref({ currentPassword: '', currentTotp: '', newUsername: '', newPassword: '' })
 
 async function handleChangeCreds() {
   credsError.value = ''
@@ -1916,10 +1924,11 @@ async function handleChangeCreds() {
       credsForm.value.currentPassword,
       credsForm.value.newUsername || undefined,
       credsForm.value.newPassword || undefined,
+      credsForm.value.currentTotp || undefined,
     )
     await auth.loadUser()
     credsSuccess.value = t('ui.changes_saved_successfully')
-    credsForm.value = { currentPassword: '', newUsername: '', newPassword: '' }
+    credsForm.value = { currentPassword: '', currentTotp: '', newUsername: '', newPassword: '' }
   } catch (e: any) {
     credsError.value = e.response?.data?.detail || t('ui.failed_to_save_changes_2')
   } finally {
@@ -2238,10 +2247,9 @@ async function loadEndpoints() {
     discoveredEndpoints.value = data.discovered
     extraEndpoints.value = data.extra
     if (!selectedEndpoints.value.length) {
-      // Default to everything reachable off-LAN plus the address that's
-      // demonstrably working right now.
+      // Alternate hosts require an explicit selection.
       selectedEndpoints.value = allEndpoints.value
-        .filter(e => e.kind !== 'public')
+        .filter(e => e.url === window.location.origin)
         .map(e => e.url)
     }
   } catch { /* section just stays empty */ }
@@ -2252,10 +2260,11 @@ async function addEndpoint() {
   if (!url) return
   endpointError.value = ''
   try {
-    const { data } = await pairingApi.setEndpoints([...extraEndpoints.value, url])
+    const { data } = await pairingApi.setEndpoints(
+      [...extraEndpoints.value, url], pairAuthPassword.value, pairAuthTotp.value || undefined,
+    )
     extraEndpoints.value = data.extra
     discoveredEndpoints.value = data.discovered
-    if (!selectedEndpoints.value.includes(url)) selectedEndpoints.value.push(url)
     newEndpoint.value = ''
   } catch (e: any) {
     endpointError.value = e.response?.data?.detail || t('ui.could_not_save_that_address')
@@ -2291,7 +2300,7 @@ async function startPairing() {
     pairPoll = setInterval(async () => {
       if (!pairing.value) return
       try {
-        const { data: s } = await pairingApi.status(pairing.value.code)
+        const { data: s } = await pairingApi.status(pairing.value.status_id)
         pairStatus.value = s.status
         if (s.status === 'claimed') {
           pairedName.value = s.device_name

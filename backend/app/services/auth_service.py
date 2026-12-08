@@ -1,14 +1,16 @@
 import base64
 import io
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 import pyotp
 import qrcode
-from sqlalchemy import select
+from anyio import CapacityLimiter, to_thread
+from sqlalchemy import case, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
+from app.core.brute_force import MAX_ATTEMPTS, WINDOW_SECONDS
 from app.core.security import (
     create_access_token,
     decode_token,
@@ -23,6 +25,11 @@ from app.schemas.auth import (
     TOTPRequiredResponse,
     TOTPSetupResponse,
 )
+
+
+# Use the same default cost as hash_password, even for unknown usernames.
+_DUMMY_HASH = hash_password(str(uuid.uuid4()))
+_PASSWORD_WORKERS = CapacityLimiter(4)
 
 
 def _device_name(user_agent: str | None) -> str:
@@ -108,16 +115,37 @@ async def login(
     result = await db.execute(select(User).where(User.username == request.username))
     user = result.scalar_one_or_none()
 
-    if not user or not verify_password(request.password, user.password_hash):
+    valid = await to_thread.run_sync(
+        verify_password, request.password, user.password_hash if user else _DUMMY_HASH,
+        limiter=_PASSWORD_WORKERS,
+    )
+    if (not user or not valid or (
+        (settings.cookie_secure or settings.tls_cert_file) and request.password == "changeme"
+    )):
         raise ValueError("Invalid username or password")
 
-    if user.totp_enabled:
+    # Serialize session issuance with credential updates, and reject password
+    # checks that completed against an older copy of the account.
+    challenge = str(uuid.uuid4()) if user.totp_enabled else None
+    result = await db.execute(
+        update(User).where(
+            User.id == user.id,
+            User.username == user.username,
+            User.password_hash == user.password_hash,
+            User.totp_enabled == user.totp_enabled,
+        ).values(totp_challenge=challenge)
+    )
+    if result.rowcount != 1:
+        raise ValueError("Invalid username or password")
+    if challenge:
         session_token = create_access_token(
             user_id=user.id,
             username=user.username,
             scope="totp_only",
             expires_minutes=settings.totp_session_expire_minutes,
+            jti=challenge,
         )
+        await db.commit()
         return TOTPRequiredResponse(session_token=session_token)
 
     jti = str(uuid.uuid4())
@@ -143,16 +171,50 @@ async def login_totp(
     if payload.get("scope") != "totp_only":
         raise ValueError("Invalid session token scope")
 
-    user_id: str = payload["sub"]
-    result = await db.execute(select(User).where(User.id == user_id))
+    challenge = payload.get("jti")
+    if not challenge or not payload.get("exp"):
+        raise ValueError("Invalid or expired session token")
+
+    now = datetime.now(timezone.utc)
+    cutoff = int(now.timestamp()) - WINDOW_SECONDS
+    # Reserve an attempt in SQLite before reading the secret. Reissuing a
+    # challenge, changing IP, or hitting another worker cannot reset this budget.
+    current_window = User.totp_failed_window > cutoff
+    result = await db.execute(
+        update(User).where(
+            User.id == payload.get("sub"),
+            User.totp_enabled.is_(True),
+            User.totp_challenge == challenge,
+            or_(
+                User.totp_failed_window.is_(None),
+                ~current_window,
+                User.totp_failures < MAX_ATTEMPTS,
+            ),
+        ).values(
+            totp_failures=case((current_window, User.totp_failures + 1), else_=1),
+            totp_failed_window=case(
+                (current_window, User.totp_failed_window), else_=int(now.timestamp()),
+            ),
+        )
+    )
+    if result.rowcount != 1:
+        raise ValueError("Invalid, expired, or rate-limited verification attempt")
+    result = await db.execute(select(User).where(User.id == payload.get("sub")))
     user = result.scalar_one_or_none()
 
     if not user or not user.totp_secret:
+        await db.commit()
         raise ValueError("User not found or TOTP not configured")
 
-    totp = pyotp.TOTP(user.totp_secret)
-    if not totp.verify(totp_code, valid_window=1):
+    matched = matching_totp_step(user.totp_secret, totp_code, now, user.totp_last_step)
+    if matched is None:
+        await db.commit()
         raise ValueError("Invalid TOTP code")
+
+    user.totp_last_step = matched
+    user.totp_challenge = None
+    user.totp_failures = 0
+    user.totp_failed_window = None
 
     jti = str(uuid.uuid4())
     token = create_access_token(user_id=user.id, username=user.username, jti=jti)
@@ -180,19 +242,48 @@ async def setup_2fa(user: User, db: AsyncSession) -> TOTPSetupResponse:
     return TOTPSetupResponse(secret=secret, otpauth_uri=uri, qr_png_b64=qr_b64)
 
 
-def verify_step_up(
-    user: User,
-    current_password: str,
-    current_totp_code: str | None = None,
+def matching_totp_step(secret: str, code: str, now: datetime, last: int | None) -> int | None:
+    totp = pyotp.TOTP(secret)
+    step = int(now.timestamp()) // totp.interval
+    return next(
+        (candidate for candidate in (step + 1, step, step - 1)
+         if (last is None or candidate > last)
+         and pyotp.utils.strings_equal(totp.generate_otp(candidate), code)),
+        None,
+    )
+
+
+async def verify_step_up(
+    db: AsyncSession, user: User, current_password: str, current_totp_code: str | None = None,
 ) -> None:
-    """Re-authenticate before security-sensitive actions."""
-    if not verify_password(current_password, user.password_hash):
+    valid = await to_thread.run_sync(
+        verify_password, current_password, user.password_hash, limiter=_PASSWORD_WORKERS,
+    )
+    if not valid:
         raise ValueError("Current password is incorrect")
-    if user.totp_enabled:
-        if not user.totp_secret or not current_totp_code:
-            raise ValueError("Current 2FA code is required")
-        if not pyotp.TOTP(user.totp_secret).verify(current_totp_code, valid_window=1):
-            raise ValueError("Current 2FA code is invalid")
+    if not user.totp_enabled:
+        current = await db.scalar(select(User.id).where(
+            User.id == user.id, User.password_hash == user.password_hash,
+            User.totp_enabled.is_(False),
+        ))
+        if current is None:
+            raise ValueError("Account credentials changed. Sign in again.")
+        return
+    if not user.totp_secret or not current_totp_code:
+        raise ValueError("Current 2FA code is required")
+    matched = matching_totp_step(
+        user.totp_secret, current_totp_code, datetime.now(timezone.utc), user.totp_last_step,
+    )
+    if matched is not None:
+        result = await db.execute(update(User).where(
+            User.id == user.id, User.password_hash == user.password_hash,
+            User.totp_enabled.is_(True),
+            or_(User.totp_last_step.is_(None), User.totp_last_step < matched),
+        ).values(totp_last_step=matched))
+        if result.rowcount == 1:
+            await db.commit()
+            return
+    raise ValueError("Enter a fresh 2FA code from your authenticator")
 
 
 async def revoke_other_sessions(
@@ -201,8 +292,6 @@ async def revoke_other_sessions(
     db: AsyncSession,
 ) -> None:
     """Revoke every browser/device token except the caller's current session."""
-    from app.core.dependencies import invalidate_jti
-
     result = await db.execute(
         select(Device).where(
             Device.user_id == user_id,
@@ -213,7 +302,6 @@ async def revoke_other_sessions(
         if keep_jti and device.jti == keep_jti:
             continue
         device.revoked = True
-        invalidate_jti(device.jti)
         db.add(device)
 
 
@@ -224,17 +312,19 @@ async def enable_2fa(
     keep_jti: str | None,
     db: AsyncSession,
 ) -> None:
-    verify_step_up(user, current_password)
+    await verify_step_up(db, user, current_password)
     if not user.pending_totp_secret:
         raise ValueError("No pending TOTP setup. Call setup first.")
 
-    totp = pyotp.TOTP(user.pending_totp_secret)
-    if not totp.verify(totp_code, valid_window=1):
+    step = matching_totp_step(user.pending_totp_secret, totp_code, datetime.now(timezone.utc), None)
+    if step is None:
         raise ValueError("Invalid TOTP code")
 
     user.totp_secret = user.pending_totp_secret
     user.pending_totp_secret = None
     user.totp_enabled = True
+    user.totp_challenge = None
+    user.totp_last_step = step
     db.add(user)
     await revoke_other_sessions(user.id, keep_jti, db)
     await db.commit()
@@ -243,11 +333,13 @@ async def enable_2fa(
 async def change_profile(
     user: User,
     request: ChangeProfileRequest,
-    keep_jti: str | None,
     db: AsyncSession,
-) -> None:
-    if not verify_password(request.current_password, user.password_hash):
-        raise ValueError("Current password is incorrect")
+    *,
+    ip_address: str | None,
+    user_agent: str | None,
+    device_id: str | None,
+) -> str | None:
+    await verify_step_up(db, user, request.current_password, request.current_totp_code)
 
     if request.new_username:
         result = await db.execute(select(User).where(User.username == request.new_username))
@@ -260,10 +352,15 @@ async def change_profile(
             raise ValueError("New password must be at least 8 characters")
         user.password_hash = hash_password(request.new_password)
 
-    db.add(user)
-    if request.new_username or request.new_password:
-        await revoke_other_sessions(user.id, keep_jti, db)
+    if not (request.new_username or request.new_password):
+        return None
+
+    user.totp_challenge = None
+    await revoke_other_sessions(user.id, None, db)
+    jti = str(uuid.uuid4())
+    await _record_device(user.id, jti, ip_address, user_agent, db, device_id=device_id)
     await db.commit()
+    return create_access_token(user.id, user.username, jti=jti)
 
 
 async def disable_2fa(
@@ -273,15 +370,13 @@ async def disable_2fa(
     keep_jti: str | None,
     db: AsyncSession,
 ) -> None:
-    verify_step_up(user, current_password, totp_code)
+    await verify_step_up(db, user, current_password, totp_code)
     if not user.totp_enabled or not user.totp_secret:
         raise ValueError("2FA is not enabled")
 
-    totp = pyotp.TOTP(user.totp_secret)
-    if not totp.verify(totp_code, valid_window=1):
-        raise ValueError("Invalid TOTP code")
-
     user.totp_enabled = False
+    user.totp_challenge = None
+    user.totp_last_step = None
     user.totp_secret = None
     user.pending_totp_secret = None
     db.add(user)

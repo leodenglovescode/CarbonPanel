@@ -104,12 +104,13 @@ async def test_unmounted_drive_is_opt_in_and_exposes_cached_smart(monkeypatch):
 
 
 def test_log_errors_are_separate_from_streamed_lines(monkeypatch):
+    from app.core.dependencies import WebSocketSession
+
     async def authenticate(ws):
-        return "test-session"
+        return WebSocketSession("test-user", "test-session", None)
 
     monkeypatch.setattr(ws_logs, "authenticate_ws", authenticate)
     monkeypatch.setattr(ws_logs, "is_allowed_ws_origin", lambda ws: True)
-    monkeypatch.setattr(ws_logs, "is_jti_revoked", lambda token: False)
     monkeypatch.setitem(
         ws_logs._PRESET_SOURCES, "journalctl",
         [sys.executable, "-c", "import sys; print('line'); sys.exit('permission denied')"],

@@ -65,11 +65,13 @@
 
     <BaseModal
       :open="formOpen"
-      :title="editingId ? t('cron.editJob') : t('cron.newJob')"
+      :title="deleting ? t('cron.deleteJob') : editingId ? t('cron.editJob') : t('cron.newJob')"
       max-width="460px"
       @close="closeForm"
     >
       <div class="cron-form">
+        <p v-if="deleting">{{ t('cron.deleteJobMsg') }} {{ form.label || form.command }}</p>
+        <template v-else>
         <label class="form-field">
           <span class="form-lbl">{{ t('cron.label') }}</span>
           <input v-model="form.label" class="form-input" :placeholder="t('cron.labelPlaceholder')" autofocus />
@@ -129,12 +131,21 @@
           → {{ describeCronSchedule(builtSchedule) }} <code>{{ builtSchedule }}</code>
         </p>
 
+        </template>
+        <label class="form-field">
+          <span class="form-lbl">{{ t('ui.current_password') }}</span>
+          <input v-model="password" class="form-input" type="password" autocomplete="current-password" />
+        </label>
+        <label v-if="auth.user?.totp_enabled" class="form-field">
+          <span class="form-lbl">{{ t('ui.current_totp_code') }}</span>
+          <input v-model="otp" class="form-input" inputmode="numeric" autocomplete="one-time-code" maxlength="6" />
+        </label>
         <p v-if="formError" class="error-msg">{{ formError }}</p>
 
         <div class="modal-actions">
           <button type="button" class="btn-ghost" @click="closeForm">{{ t('common.cancel') }}</button>
-          <button type="button" class="btn-primary" :disabled="formSaving" @click="submitForm">
-            {{ formSaving ? '…' : (editingId ? t('common.save') : t('cron.create')) }}
+          <button type="button" class="btn-primary" :disabled="formSaving || !password || (auth.user?.totp_enabled && otp.length !== 6)" @click="submitForm">
+            {{ formSaving ? '…' : (deleting ? t('common.delete') : editingId ? t('common.save') : t('cron.create')) }}
           </button>
         </div>
       </div>
@@ -146,11 +157,14 @@
 import { computed, onMounted, ref } from 'vue'
 import api, { cronApi, type CronJob } from '@/api/index'
 import { useLocaleStore } from '@/stores/locale'
-import { useDialogStore } from '@/stores/dialog'
+import { useAuthStore } from '@/stores/auth'
 import BaseModal from '@/components/ui/BaseModal.vue'
 
 const { t } = useLocaleStore()
-const dialog = useDialogStore()
+const auth = useAuthStore()
+const password = ref('')
+const otp = ref('')
+const deleting = ref(false)
 
 // ── Read-only system crontab listing ────────────────────────────────────────
 
@@ -199,20 +213,9 @@ async function loadAll() {
   await Promise.all([load(), loadManaged()])
 }
 
-async function confirmDeleteJob(job: CronJob) {
-  const confirmed = await dialog.confirm({
-    title: t('cron.deleteJob'),
-    message: `${t('cron.deleteJobMsg')} "${job.label}"?`,
-    confirmLabel: t('common.delete'),
-    variant: 'danger',
-  })
-  if (!confirmed) return
-  try {
-    await cronApi.delete(job.id)
-    await loadManaged()
-  } catch (e: any) {
-    error.value = e.response?.data?.detail || t('ui.failed_to_delete_cron_job')
-  }
+function confirmDeleteJob(job: CronJob) {
+  openEditForm(job)
+  deleting.value = true
 }
 
 // ── Create / edit form ───────────────────────────────────────────────────────
@@ -313,6 +316,8 @@ function describeCronSchedule(schedule: string): string {
 }
 
 function resetForm() {
+  deleting.value = false
+  password.value = otp.value = ''
   form.value = { label: '', command: '' }
   freq.value = 'daily'
   everyN.value = 5
@@ -366,6 +371,7 @@ function openEditForm(job: CronJob) {
 }
 
 function closeForm() {
+  password.value = otp.value = ''
   formOpen.value = false
 }
 
@@ -377,13 +383,16 @@ async function submitForm() {
   }
   formSaving.value = true
   try {
-    const payload = { label: form.value.label, command: form.value.command, schedule: builtSchedule.value }
-    if (editingId.value) {
+    const credentials = { current_password: password.value, current_totp_code: otp.value || undefined }
+    const payload = { ...credentials, label: form.value.label, command: form.value.command, schedule: builtSchedule.value }
+    if (deleting.value && editingId.value) {
+      await cronApi.delete(editingId.value, credentials)
+    } else if (editingId.value) {
       await cronApi.update(editingId.value, payload)
     } else {
       await cronApi.create(payload)
     }
-    formOpen.value = false
+    closeForm()
     await loadManaged()
   } catch (e: any) {
     formError.value = e.response?.data?.detail || t('ui.failed_to_save_cron_job')

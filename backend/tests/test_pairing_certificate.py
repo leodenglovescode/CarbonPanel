@@ -77,7 +77,8 @@ async def test_broken_certificate_does_not_issue_pairing_code(monkeypatch):
 
     endpoint = 'https://192.0.2.1:8787'
     monkeypatch.setattr(pairing, '_discover', lambda _: [{'url': endpoint}])
-    monkeypatch.setattr(pairing, 'verify_step_up', lambda *args: None)
+    from unittest.mock import AsyncMock
+    monkeypatch.setattr(pairing, 'verify_step_up', AsyncMock())
     monkeypatch.setattr(pairing.brute_force, 'is_banned', lambda *args: False)
     monkeypatch.setattr(pairing.brute_force, 'record_success', lambda *args: None)
 

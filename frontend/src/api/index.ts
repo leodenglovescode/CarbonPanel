@@ -160,8 +160,8 @@ export const settingsApi = {
     api.post('/settings/2fa/enable', { current_password, totp_code }),
   disable2fa: (current_password: string, totp_code: string) =>
     api.post('/settings/2fa/disable', { current_password, totp_code }),
-  changeProfile: (current_password: string, new_username?: string, new_password?: string) =>
-    api.put('/settings/profile', { current_password, new_username, new_password }),
+  changeProfile: (current_password: string, new_username?: string, new_password?: string, current_totp_code?: string) =>
+    api.put('/settings/profile', { current_password, new_username, new_password, current_totp_code }),
 }
 
 export const backgroundImageApi = {
@@ -417,6 +417,8 @@ export interface CronJob {
 }
 
 export interface CronJobIn {
+  current_password: string
+  current_totp_code?: string
   label: string
   schedule: string
   command: string
@@ -426,7 +428,8 @@ export const cronApi = {
   listManaged: () => api.get<CronJob[]>('/cron/managed'),
   create: (data: CronJobIn) => api.post<CronJob>('/cron/managed', data),
   update: (id: string, data: CronJobIn) => api.put<CronJob>(`/cron/managed/${id}`, data),
-  delete: (id: string) => api.delete(`/cron/managed/${id}`),
+  delete: (id: string, data: Pick<CronJobIn, 'current_password' | 'current_totp_code'>) =>
+    api.delete(`/cron/managed/${id}`, { data }),
 }
 
 export interface ProxyConfig {
@@ -470,6 +473,7 @@ export interface PairingEndpoints {
 
 export interface PairingStart {
   code: string
+  status_id: string
   expires_in: number
   endpoints: PairingEndpoint[]
   selected: string[]
@@ -485,7 +489,8 @@ export interface PairingStatus {
 
 export const pairingApi = {
   endpoints: () => api.get<PairingEndpoints>('/pairing/endpoints'),
-  setEndpoints: (extra: string[]) => api.put<PairingEndpoints>('/pairing/endpoints', { extra }),
+  setEndpoints: (extra: string[], current_password: string, current_totp_code?: string) =>
+    api.put<PairingEndpoints>('/pairing/endpoints', { extra, current_password, current_totp_code }),
   start: (
     endpoints: string[],
     current_password: string,
@@ -495,7 +500,7 @@ export const pairingApi = {
     current_password,
     current_totp_code,
   }),
-  status: (code: string) => api.get<PairingStatus>(`/pairing/status/${code}`),
+  status: (id: string) => api.get<PairingStatus>(`/pairing/status/${id}`),
 }
 
 export interface BookmarkInfo {

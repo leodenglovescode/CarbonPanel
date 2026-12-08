@@ -22,6 +22,7 @@ WINDOW_SECONDS = 15 * 60    # rolling window over which failures are counted
 
 _lock = Lock()
 _attempts: dict[str, list[float]] = defaultdict(list)  # key -> failure timestamps
+_next_sweep = 0.0
 _banned: dict[str, float] = {}                          # key -> ban_until (monotonic)
 
 
@@ -72,8 +73,16 @@ def record_failure(ip: str | None, username: str | None = None) -> int:
     """Record a failed attempt against both keys. Returns the fewest attempts
     remaining before ban, across keys (i.e. however close the closer one is)."""
     now = time.monotonic()
+    global _next_sweep
     min_remaining = MAX_ATTEMPTS
     with _lock:
+        if now >= _next_sweep:
+            for key, until in list(_banned.items()):
+                if until <= now:
+                    _banned.pop(key, None)
+            for key in list(_attempts):
+                _cleanup(key, now)
+            _next_sweep = now + 60
         for key in _keys(ip, username):
             _cleanup(key, now)
             _attempts[key].append(now)
@@ -90,3 +99,23 @@ def record_success(ip: str | None, username: str | None = None) -> None:
         for key in _keys(ip, username):
             _attempts.pop(key, None)
             _banned.pop(key, None)
+
+
+# Count admissions independently of authentication outcomes. Fixed windows
+# bound memory even when clients rotate source addresses.
+_ADMISSION_WINDOW = 60
+_admissions: dict[str, tuple[int, dict[str, int], int]] = {}
+
+
+def admit(operation: str, ip: str | None, *, per_ip: int, total: int) -> bool:
+    window = int(time.monotonic()) // _ADMISSION_WINDOW
+    with _lock:
+        started, counts, used = _admissions.get(operation, (window, {}, 0))
+        if started != window:
+            counts, used = {}, 0
+        key = ip or ""
+        if counts.get(key, 0) >= per_ip or used >= total:
+            return False
+        counts[key] = counts.get(key, 0) + 1
+        _admissions[operation] = (window, counts, used + 1)
+        return True

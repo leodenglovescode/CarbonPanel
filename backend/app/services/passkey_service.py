@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import urlsplit
 
 from fastapi import Request
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from webauthn import (
     base64url_to_bytes,
@@ -123,16 +123,13 @@ async def _store_challenge(
     elif ceremony == "authentication":
         # The begin endpoint is intentionally unauthenticated. Bound pending
         # state so request floods cannot grow the SQLite database indefinitely.
-        older_ids = (
-            select(WebAuthnChallenge.id)
-            .where(
-                WebAuthnChallenge.ceremony == ceremony,
-                WebAuthnChallenge.origin == context.origin,
+        pending = await db.scalar(
+            select(func.count()).select_from(WebAuthnChallenge).where(
+                WebAuthnChallenge.ceremony == ceremony
             )
-            .order_by(WebAuthnChallenge.created_at.desc())
-            .offset(127)
         )
-        await db.execute(delete(WebAuthnChallenge).where(WebAuthnChallenge.id.in_(older_ids)))
+        if pending >= 128:
+            raise ValueError("Too many pending passkey requests. Try again shortly.")
     record = WebAuthnChallenge(
         user_id=user_id,
         ceremony=ceremony,

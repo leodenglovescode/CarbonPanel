@@ -44,6 +44,14 @@
           autofocus
         />
         <BaseInput
+          v-if="auth.user?.totp_enabled"
+          v-model="currentTotp"
+          :label="t('ui.current_totp_code')"
+          inputmode="numeric"
+          maxlength="6"
+          required
+        />
+        <BaseInput
           v-model="newUsername"
           :label="t('ui.new_username_optional')"
           id="ob-new-username"
@@ -170,6 +178,7 @@ function next() {
 
 // Step 1: account
 const currentPassword = ref('')
+const currentTotp = ref('')
 const newUsername = ref('')
 const newPassword = ref('')
 const confirmPassword = ref('')
@@ -200,6 +209,7 @@ async function saveAccount() {
       currentPassword.value,
       newUsername.value || undefined,
       newPassword.value || undefined,
+      currentTotp.value || undefined,
     )
     await auth.loadUser()
     totpPassword.value = newPassword.value || currentPassword.value

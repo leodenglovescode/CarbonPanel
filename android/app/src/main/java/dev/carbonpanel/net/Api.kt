@@ -12,6 +12,7 @@ import dev.carbonpanel.data.ConfigWriteRequest
 import dev.carbonpanel.data.ContainerInfo
 import dev.carbonpanel.data.CronEntry
 import dev.carbonpanel.data.CronJob
+import dev.carbonpanel.data.CronVerification
 import dev.carbonpanel.data.CronJobIn
 import dev.carbonpanel.data.DeviceOut
 import dev.carbonpanel.data.DiskInfo
@@ -200,8 +201,8 @@ interface Api {
     @PUT("api/v1/cron/managed/{id}")
     suspend fun updateCron(@Path("id") id: String, @Body body: CronJobIn): CronJob
 
-    @DELETE("api/v1/cron/managed/{id}")
-    suspend fun deleteCron(@Path("id") id: String): Response<Unit>
+    @retrofit2.http.HTTP(method = "DELETE", path = "api/v1/cron/managed/{id}", hasBody = true)
+    suspend fun deleteCron(@Path("id") id: String, @Body body: CronVerification): Response<Unit>
 
     // ── apps / listening ports ─────────────────────────────────────────────
 

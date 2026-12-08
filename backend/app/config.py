@@ -11,9 +11,8 @@ class Settings(BaseSettings):
     algorithm: Literal["HS256"] = "HS256"
     access_token_expire_minutes: int = 480  # 8 hours
     totp_session_expire_minutes: int = 5
-    # Paired phones stay trusted until revoked. Set a positive number to opt
-    # into expiry for newly issued tokens; 0 means no automatic expiry.
-    device_token_expire_days: int = Field(default=0, ge=0)
+    # New paired tokens expire by default. Zero opts out of expiry.
+    device_token_expire_days: int = Field(default=90, ge=0)
     # Single-use pairing codes are short-lived by design: the window between
     # generating the QR and scanning it is seconds, not minutes.
     pairing_code_expire_minutes: int = 5
@@ -34,6 +33,7 @@ class Settings(BaseSettings):
     admin_username: str = "admin"
     admin_password: str = "changeme"
 
+    file_browser_roots: list[str] = Field(default_factory=list)
     database_url: str = "sqlite+aiosqlite:///./carbonpanel.db"
     cors_origins: list[str] = [
         "http://localhost:5173",

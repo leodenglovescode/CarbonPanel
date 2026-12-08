@@ -24,7 +24,7 @@ def request(token=None):
 
 
 def test_pairing_default_and_invalid_lifetime():
-    assert Settings(_env_file=None).device_token_expire_days == 0
+    assert Settings(_env_file=None).device_token_expire_days == 90
     with pytest.raises(ValidationError):
         Settings(_env_file=None, device_token_expire_days=-1)
 
@@ -52,12 +52,17 @@ async def test_pairing_lifetime_and_immediate_revocation(monkeypatch, days):
             user = User(id="user", username="admin", password_hash="unused")
             db.add(user)
             await db.commit()
-            code, _ = pairing.pairing.generate(user.id, user.username)
+            issuer = Device(user_id=user.id, jti="issuer", name="Browser")
+            db.add(issuer)
+            await db.commit()
+            code, status_id, _ = pairing.pairing.generate(user.id, issuer.jti)
+            assert code != status_id
+            assert pairing.pairing.peek(code, user.id, issuer.jti) == ("expired", None)
             response = await pairing.claim_pairing(
                 pairing.ClaimRequest(code=code, device_name="Test phone"), request(), db,
             )
             payload = decode_token(response.token)
-            device = (await db.execute(select(Device))).scalar_one()
+            device = (await db.execute(select(Device).where(Device.kind == "android"))).scalar_one()
             assert payload["jti"] == device.jti
             assert device.kind == "android"
             assert isinstance(response.model_dump(mode="json")["expires_at"], str)
@@ -85,5 +90,13 @@ async def test_pairing_lifetime_and_immediate_revocation(monkeypatch, days):
             assert error.value.status_code == 401
             with pytest.raises(ValueError):
                 decode_token(response.token + "tampered")
+
+            pending_code, _, _ = pairing.pairing.generate(user.id, issuer.jti)
+            await devices.revoke_device(issuer.id, user, db)
+            with pytest.raises(HTTPException) as denied:
+                await pairing.claim_pairing(
+                    pairing.ClaimRequest(code=pending_code), request(), db,
+                )
+            assert denied.value.status_code == 400
     finally:
         await engine.dispose()

@@ -1,4 +1,7 @@
 """Regression checks for root-created SQLite files and backend startup order."""
+import grp
+import os
+import pwd
 import re
 import subprocess
 from pathlib import Path
@@ -23,18 +26,19 @@ def test_database_permissions_include_recovery_sidecars(tmp_path, sidecars):
     unrelated = tmp_path / 'backend.env'
     unrelated.touch(mode=0o640)
     script = '''set -eu
-SERVICE_USER=carbonpanel
-SERVICE_GROUP=carbonpanel
+SERVICE_USER="$2"
+SERVICE_GROUP="$3"
 sqlite_db_path() { printf '%s\\n' "$DATABASE"; }
 chown() { printf '%s\\n' "$*"; }
 '''
     script += function('chown_shared_db') + '\nDATABASE="$1"\nchown_shared_db\n'
-    result = subprocess.run(['bash', '-c', script, 'test', str(database)],
+    result = subprocess.run(['bash', '-c', script, 'test', str(database),
+                             pwd.getpwuid(os.getuid()).pw_name, grp.getgrgid(os.getgid()).gr_name],
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     for path in files:
         assert path.stat().st_mode & 0o777 == 0o660
-        assert f'carbonpanel:carbonpanel {path}' in result.stdout.splitlines()
+        assert path.stat().st_uid == os.getuid()
     assert unrelated.stat().st_mode & 0o777 == 0o640
 
 
@@ -65,7 +69,8 @@ restore_release_sudoers() { :; }
 restore_sqlite_db() { printf 'root-created' > "$ROOT/owner"; }
 persist_success_status() { :; }
 cleanup_old_releases() { :; }
-run_silent() { "$@"; }
+run_silent() { [[ "$1" == python3 && "$3" == */migrate-cron.py ]] || "$@"; }
+SERVICE_USER=carbonpanel
 service_command() {
   if [[ "$1" == restart && "$2" == "$BACKEND_SERVICE" ]]; then
     [[ "$(cat "$ROOT/owner")" == service-writable ]] || exit 17
@@ -82,3 +87,16 @@ HEALTH_STATUS="$2"
                              '0' if healthy else '1'], capture_output=True, text=True)
     assert result.returncode == (0 if healthy else 1), result.stderr
     assert result.stdout.splitlines().count('backend-started') == (1 if healthy else 2)
+
+def test_installer_loads_literal_backend_configuration(tmp_path):
+    config = tmp_path / "backend.env"
+    config.write_text(
+        "ADMIN_PASSWORD='two words $literal'\n"
+        "FILE_BROWSER_ROOTS='[\"/srv/media\"]'\n"
+    )
+    script = function("load_backend_env") + """
+BACKEND_ENV_FILE="$1"
+load_backend_env
+[[ "$ADMIN_PASSWORD" == 'two words $literal' && "$FILE_BROWSER_ROOTS" == '["/srv/media"]' ]]
+"""
+    subprocess.run(["bash", "-eu", "-c", script, "test", str(config)], check=True)

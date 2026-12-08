@@ -3,7 +3,7 @@ import json
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.core.broadcast import connection_manager
-from app.core.dependencies import authenticate_ws, is_allowed_ws_origin
+from app.core.dependencies import authenticate_ws, is_allowed_ws_origin, run_websocket_stream
 from app.services.metrics.collector import metrics_collector
 
 router = APIRouter(tags=["websocket"])
@@ -19,16 +19,19 @@ async def websocket_endpoint(ws: WebSocket):
     # automatically on the WS handshake, no token in the URL/query string.
     # authenticate_ws also enforces device revocation, which the hand-rolled
     # decode this replaced did not.
-    jti = await authenticate_ws(ws)
-    if jti is None:
+    session = await authenticate_ws(ws)
+    if session is None:
         await ws.close(code=4001)
         return
+    await run_websocket_stream(ws, session, _stream_metrics(ws))
 
+
+async def _stream_metrics(ws: WebSocket) -> None:
     await connection_manager.connect(ws)
     # Preferences are scoped to this connection. They used to be written
     # straight onto the collector singleton, so whichever tab spoke last set
     # the sort order and refresh rate for every other connected client.
-    metrics_collector.register_ws(ws, jti)
+    metrics_collector.register_ws(ws)
 
     try:
         while True:

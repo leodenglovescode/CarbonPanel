@@ -16,7 +16,8 @@ BIN_DIR="$INSTALL_ROOT/bin"
 TMP_DIR="$INSTALL_ROOT/tmp"
 CURRENT_LINK="$INSTALL_ROOT/current"
 PREVIOUS_LINK="$INSTALL_ROOT/previous"
-BACKEND_ENV_FILE="$SHARED_DIR/backend.env"
+CONFIG_DIR="$INSTALL_ROOT/config"
+BACKEND_ENV_FILE="$CONFIG_DIR/backend.env"
 STATUS_FILE="$SHARED_DIR/update-status.json"
 UPDATE_LOCK_FILE="$SHARED_DIR/update.lock"
 CONTROL_SCRIPT="$BIN_DIR/carbonpanelctl"
@@ -194,7 +195,7 @@ PY
 
 write_json_file() {
   local target_path="$1"
-  python3 - "$target_path" <<'PY'
+  CP_STATUS_OWNER="${SERVICE_USER:-}" python3 - "$target_path" <<'PY'
 import json
 import os
 import sys
@@ -235,14 +236,25 @@ for key in (
     if key in previous:
         data[key] = previous[key]
 
-tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-tmp.replace(path)
+from tempfile import NamedTemporaryFile
+import pwd
+with NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as tmp:
+    json.dump(data, tmp, indent=2)
+    tmp.write("\n")
+    if os.geteuid() == 0 and os.environ.get("CP_STATUS_OWNER"):
+        try:
+            owner = pwd.getpwnam(os.environ["CP_STATUS_OWNER"])
+        except KeyError:
+            pass  # First-install progress precedes account creation.
+        else:
+            os.fchown(tmp.fileno(), owner.pw_uid, -1)
+    os.fchmod(tmp.fileno(), 0o644)
+os.replace(tmp.name, path)
 PY
 }
 
 patch_status_file() {
-  python3 - "$STATUS_FILE" "$@" <<'PY'
+  CP_STATUS_OWNER="${SERVICE_USER:-}" python3 - "$STATUS_FILE" "$@" <<'PY'
 import json
 import os
 import sys
@@ -268,11 +280,21 @@ for item in sys.argv[2:]:
         data[key] = value
 
 data["status_updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-tmp = path.with_name(f".{path.name}.{os.getpid()}.tmp")
-tmp.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
-tmp.replace(path)
+from tempfile import NamedTemporaryFile
+import pwd
+with NamedTemporaryFile(mode="w", dir=path.parent, delete=False, encoding="utf-8") as tmp:
+    json.dump(data, tmp, indent=2)
+    tmp.write("\n")
+    if os.geteuid() == 0 and os.environ.get("CP_STATUS_OWNER"):
+        try:
+            owner = pwd.getpwnam(os.environ["CP_STATUS_OWNER"])
+        except KeyError:
+            pass  # First-install progress precedes account creation.
+        else:
+            os.fchown(tmp.fileno(), owner.pw_uid, -1)
+    os.fchmod(tmp.fileno(), 0o644)
+os.replace(tmp.name, path)
 PY
-  chmod 644 "$STATUS_FILE"
 }
 
 new_operation_id() {
@@ -297,7 +319,7 @@ acquire_update_lock() {
     return 0
   fi
   mkdir -p "$SHARED_DIR"
-  exec 9>"$UPDATE_LOCK_FILE"
+  exec 9<>"$UPDATE_LOCK_FILE"
   flock -n 9 || return 1
   UPDATE_LOCK_HELD=true
   export CARBONPANEL_LOCK_HELD=true
@@ -480,13 +502,28 @@ PY
 }
 
 load_backend_env() {
-  set -a
-  source "$BACKEND_ENV_FILE"
-  set +a
+  local line key value
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    [[ -z "${line//[[:space:]]/}" || "$line" =~ ^[[:space:]]*# ]] && continue
+    [[ "$line" == *=* ]] || return 1
+    key="${line%%=*}"
+    value="${line#*=}"
+    case "$key" in
+      SECRET_KEY|ALGORITHM|ACCESS_TOKEN_EXPIRE_MINUTES|TOTP_SESSION_EXPIRE_MINUTES|DEVICE_TOKEN_EXPIRE_DAYS|PAIRING_CODE_EXPIRE_MINUTES|COOKIE_SECURE|COOKIE_NAME|TLS_CERT_FILE|ADMIN_USERNAME|ADMIN_PASSWORD|FILE_BROWSER_ROOTS|DATABASE_URL|CORS_ORIGINS|METRICS_INTERVAL_SECONDS|PROCESS_LIMIT|CARBONPANEL_INSTALL_ROOT) ;;
+      *) printf 'Unsupported setting in backend.env\n' >&2; return 1 ;;
+    esac
+    case "$value" in
+      \"*\")
+        value="${value:1:${#value}-2}" ;;
+      \'*\')
+        value="${value:1:${#value}-2}" ;;
+    esac
+    export "$key=$value"
+  done < "$BACKEND_ENV_FILE"
 }
 
 sqlite_db_path() {
-  load_backend_env
+  load_backend_env || return 1
   python3 - "${DATABASE_URL:-}" <<'PY'
 import sys
 
@@ -968,6 +1005,17 @@ ensure_service_account() {
 
 }
 
+ensure_jobs_account() {
+  if ! id carbonpanel-jobs >/dev/null 2>&1; then
+    run_silent useradd --system --user-group --create-home --home-dir /var/lib/carbonpanel-jobs \
+      --shell "$(command -v nologin)" carbonpanel-jobs
+  fi
+  [[ "$(id -u carbonpanel-jobs)" != 0 && "$(id -Gn carbonpanel-jobs)" == carbonpanel-jobs &&
+     "$(id -u carbonpanel-jobs)" != "$(id -u "$SERVICE_USER")" &&
+     "$(id -g carbonpanel-jobs)" != "$(getent group "$SERVICE_GROUP" | cut -d: -f3)" ]] ||
+    die "carbonpanel-jobs must be distinct from the backend with only its private group"
+}
+
 ensure_journal_access() {
   # The authenticated journal viewer reads the system journal directly.
   # Keep ordinary log files under their existing permissions.
@@ -994,11 +1042,22 @@ ensure_layout() {
   chown root:root "$INSTALL_ROOT" "$RELEASES_DIR" "$BIN_DIR" "$TMP_DIR"
   chmod 755 "$INSTALL_ROOT" "$RELEASES_DIR" "$BIN_DIR" "$TMP_DIR"
 
-  chown "$SERVICE_USER:$SERVICE_GROUP" "$SHARED_DIR"
-  chmod 750 "$SHARED_DIR"
+  [[ ! -L "$SHARED_DIR" ]] || die "Shared directory must not be a symbolic link"
+  chown root:"$SERVICE_GROUP" "$SHARED_DIR"
+  chmod 1770 "$SHARED_DIR"
+  install -d -m 750 -o root -g "$SERVICE_GROUP" "$CONFIG_DIR"
 }
 
 ensure_backend_env() {
+  # The sticky root-owned parent now protects verified root-owned legacy entries.
+  local legacy="$SHARED_DIR/backend.env"
+  if [[ ! -e "$BACKEND_ENV_FILE" && ( -e "$legacy" || -L "$legacy" ) ]]; then
+    [[ -f "$legacy" && ! -L "$legacy" && "$(stat -c '%u:%h' "$legacy")" == 0:1 ]] &&
+      (( (8#$(stat -c '%a' "$legacy") & 022) == 0 )) ||
+      die "Legacy backend.env must be a root-owned regular file without write access for other users"
+    mv -T "$legacy" "$BACKEND_ENV_FILE"
+    ln -s "$BACKEND_ENV_FILE" "$legacy"
+  fi
   if [[ -f "$BACKEND_ENV_FILE" ]]; then
     chmod 640 "$BACKEND_ENV_FILE"
     chown root:"$SERVICE_GROUP" "$BACKEND_ENV_FILE"
@@ -1009,6 +1068,7 @@ ensure_backend_env() {
   secret="$(generate_secret)"
   admin_password="$(generate_password)"
 
+  (umask 077; touch "$BACKEND_ENV_FILE")
   cat > "$BACKEND_ENV_FILE" <<EOF
 SECRET_KEY=$secret
 ADMIN_USERNAME=admin
@@ -1025,7 +1085,8 @@ EOF
   chmod 640 "$BACKEND_ENV_FILE"
   chown root:"$SERVICE_GROUP" "$BACKEND_ENV_FILE"
 
-  cat > "$SHARED_DIR/first-install.txt" <<EOF
+  (umask 077; touch "$CONFIG_DIR/first-install.txt")
+  cat > "$CONFIG_DIR/first-install.txt" <<EOF
 CarbonPanel initial credentials
 ===============================
 
@@ -1041,12 +1102,21 @@ This file is only written on first install.
 Change the admin password after signing in — the onboarding wizard will
 walk you through this and 2FA setup on first login.
 EOF
-  chmod 600 "$SHARED_DIR/first-install.txt"
-  chown root:root "$SHARED_DIR/first-install.txt"
+  chmod 600 "$CONFIG_DIR/first-install.txt"
+  chown root:root "$CONFIG_DIR/first-install.txt"
 }
 
 ensure_tls_cert() {
   mkdir -p "$TLS_DIR"
+  [[ ! -L "$TLS_DIR" && "$(stat -c '%u' "$TLS_DIR")" == "$EUID" ]] ||
+    die "Unexpected TLS directory owner or symbolic link"
+  local tls_file
+  for tls_file in "$TLS_CERT" "$TLS_KEY"; do
+    if [[ -e "$tls_file" || -L "$tls_file" ]]; then
+      [[ -f "$tls_file" && ! -L "$tls_file" && "$(stat -c '%u:%h' "$tls_file")" == "$EUID:1" ]] ||
+        die "Expected a root-owned regular TLS file"
+    fi
+  done
   chmod 750 "$TLS_DIR"
   # The backend reads the public certificate to embed its fingerprint in the
   # pairing QR. It needs directory traversal even when reusing an existing cert.
@@ -1315,13 +1385,14 @@ write_sysv_service() {
   cat > "$BIN_DIR/carbonpanel-backend" <<EOF
 #!/bin/bash
 set -euo pipefail
-set -a
-source "$BACKEND_ENV_FILE"
-set +a
+BACKEND_ENV_FILE="$BACKEND_ENV_FILE"
+$(declare -f load_backend_env)
+load_backend_env
 export CARBONPANEL_INIT_SYSTEM=sysv
 export CARBONPANEL_INSTALL_ROOT="$INSTALL_ROOT"
 export CARBONPANEL_BACKEND_PORT="$BACKEND_PORT"
 cd "$CURRENT_LINK/backend"
+exec >> "$SHARED_DIR/backend.log" 2>&1
 exec "$CURRENT_LINK/backend/.venv/bin/uvicorn" app.main:app --host 127.0.0.1 --port "$BACKEND_PORT" --proxy-headers --forwarded-allow-ips 127.0.0.1
 EOF
   chown root:root "$BIN_DIR/carbonpanel-backend"
@@ -1344,7 +1415,7 @@ case "\$1" in
   start)
     start-stop-daemon --start --quiet --oknodo --background --make-pidfile --pidfile "\$PIDFILE" \
       --chuid "$SERVICE_USER:$SERVICE_GROUP" --startas "\$DAEMON" \
-      --no-close >> "$SHARED_DIR/backend.log" 2>&1
+      --no-close
     ;;
   stop)
     start-stop-daemon --stop --quiet --retry TERM/30/KILL/5 --pidfile "\$PIDFILE" --user "$SERVICE_USER"
@@ -1492,6 +1563,7 @@ HELPER
 # fixed at 150 lines in api/system.py. Docker arguments are checked by the
 # root-owned helper, so no sudoers argument wildcards are needed.
 sudoers_rules() {
+  printf '%s\n' "${SERVICE_USER} ALL=(carbonpanel-jobs) NOPASSWD: /usr/bin/crontab -l, /usr/bin/crontab -"
   printf '%s\n' "${SERVICE_USER} ALL=(root) NOPASSWD: /usr/bin/systemctl start --no-block ${UPDATE_CHECK_SERVICE}, /usr/bin/systemctl start --no-block ${UPDATE_SERVICE}, /usr/bin/journalctl -u ${UPDATE_CHECK_SERVICE} -u ${UPDATE_SERVICE} --no-pager -n 150 --output=short-iso, ${DOCKER_HELPER}, /usr/local/libexec/carbonpanel-lvm pvs, /usr/local/libexec/carbonpanel-lvm vgs, /usr/local/libexec/carbonpanel-lvm lvs, /usr/local/libexec/carbonpanel-smart, /usr/local/libexec/carbonpanel-updater check, /usr/local/libexec/carbonpanel-updater update, /usr/local/libexec/carbonpanel-updater status, /usr/local/libexec/carbonpanel-updater logs"
 }
 
@@ -1640,16 +1712,14 @@ run_database_tasks() {
   local release_dir="$1"
   local first_install="$2"
 
+  chown_shared_db || return 1
+  # Read credentials only after dropping privileges. Both tools operate on
+  # backend-writable SQLite files and use the same environment as the service.
   (
-    load_backend_env
-    cd "$release_dir/backend"
-    run_silent ./.venv/bin/alembic upgrade head
-  )
-
-  (
-    load_backend_env
-    cd "$release_dir/backend"
-    run_silent ./.venv/bin/python -m app.scripts.seed_admin
+    cd "$release_dir/backend" || exit 1
+    run_silent sudo -n -H -u "$SERVICE_USER" -- /bin/bash -eu -c \
+      "$(declare -f load_backend_env)"$'\nBACKEND_ENV_FILE=$1\nload_backend_env\n./.venv/bin/alembic upgrade head\nexec ./.venv/bin/python -m app.scripts.seed_admin' \
+      backend-setup "$BACKEND_ENV_FILE"
   )
 }
 
@@ -1668,8 +1738,8 @@ backup_sqlite_db() {
     return 0
   fi
 
-  backup_path="$TMP_DIR/db-backup-$(date -u +%Y%m%d%H%M%S).sqlite3"
-  cp "$db_path" "$backup_path"
+  backup_path="$(mktemp "$TMP_DIR/db-backup-XXXXXXXX.sqlite3")"
+  sudo -n -u "$SERVICE_USER" -- cat -- "$db_path" > "$backup_path" || return 1
   printf '%s\n' "$backup_path"
 }
 
@@ -1683,22 +1753,47 @@ restore_sqlite_db() {
   db_path="$(sqlite_db_path)"
   [[ -n "$db_path" ]] || return 0
 
-  cp "$backup_path" "$db_path"
-  chown "$SERVICE_USER:$SERVICE_GROUP" "$db_path"
+  sudo -n -u "$SERVICE_USER" -- tee -- "$db_path" < "$backup_path" >/dev/null
 }
 
 chown_shared_db() {
   local db_path
   db_path="$(sqlite_db_path)"
   [[ -n "$db_path" ]] || return 0
-  # Migrations/seed run as root. Include existing SQLite sidecars so the
-  # service can reopen the database for writing, including after recovery.
-  local db_file
-  for db_file in "$db_path" "${db_path}-wal" "${db_path}-shm" "${db_path}-journal"; do
-    [[ -f "$db_file" ]] || continue
-    chown "$SERVICE_USER:$SERVICE_GROUP" "$db_file"
-    chmod 660 "$db_file"
-  done
+  python3 - "$db_path" "$SERVICE_USER" "$SERVICE_GROUP" <<'DB_PERMISSIONS'
+import grp
+import os
+import pwd
+import stat
+import sys
+from pathlib import Path
+
+path = Path(sys.argv[1]).absolute()
+uid = pwd.getpwnam(sys.argv[2]).pw_uid
+gid = grp.getgrnam(sys.argv[3]).gr_gid
+directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+parent = os.open("/", directory_flags)
+try:
+    for part in path.parent.parts[1:]:
+        child = os.open(part, directory_flags, dir_fd=parent)
+        os.close(parent)
+        parent = child
+    for suffix in ("", "-wal", "-shm", "-journal"):
+        try:
+            fd = os.open(path.name + suffix, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK, dir_fd=parent)
+        except FileNotFoundError:
+            continue
+        try:
+            info = os.fstat(fd)
+            if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1 or info.st_uid not in (0, uid):
+                raise SystemExit("Unexpected SQLite file ownership or type")
+            os.fchown(fd, uid, gid)
+            os.fchmod(fd, 0o660)
+        finally:
+            os.close(fd)
+finally:
+    os.close(parent)
+DB_PERMISSIONS
 }
 
 cleanup_old_releases() {
@@ -1753,7 +1848,6 @@ persist_success_status() {
   CP_STATUS_UPDATE_AVAILABLE="false" \
   write_json_file "$STATUS_FILE"
 
-  chmod 644 "$STATUS_FILE"
 }
 
 deploy_release() {
@@ -1770,7 +1864,8 @@ deploy_release() {
   first_install="false"
   [[ -z "$current_target" ]] && first_install="true"
 
-  db_backup="$(backup_sqlite_db)"
+  chown_shared_db || return 1
+  db_backup="$(backup_sqlite_db)" || return 1
 
   save_release_sudoers "$current_target"
   write_release_metadata "$release_dir" "$version" "$commit" "$source_type" "$installed_at" "${7:-}"
@@ -1798,6 +1893,7 @@ deploy_release() {
     write_nginx_config &&
     write_backend_service &&
     write_update_services &&
+    run_silent python3 -I "$release_dir/scripts/migrate-cron.py" "$SERVICE_USER" &&
     run_silent service_command daemon-reload &&
     set_update_progress 96 restarting "Restarting backend and validating health" true &&
     run_silent service_command restart "$BACKEND_SERVICE" &&
@@ -1878,8 +1974,7 @@ check_for_updates() {
     CP_STATUS_UPDATE_AVAILABLE="$prev_update_available" \
     write_json_file "$STATUS_FILE"
 
-    chmod 644 "$STATUS_FILE"
-    finish_check_progress failed check_failed
+      finish_check_progress failed check_failed
     warn "Unable to fetch latest version metadata after 3 attempts."
     return 1
   fi
@@ -1918,7 +2013,6 @@ check_for_updates() {
   CP_STATUS_UPDATE_AVAILABLE="$update_available" \
   write_json_file "$STATUS_FILE"
 
-  chmod 644 "$STATUS_FILE"
   finish_check_progress succeeded "$status_value"
 
   if [[ "$update_available" == "true" ]]; then
@@ -2048,6 +2142,7 @@ install_or_update() {
   set_update_progress 32 service_account "Preparing the service account" false
   log "Conjuring the CarbonPanel service account..."
   ensure_service_account
+  ensure_jobs_account
   ensure_nginx_log_access
   set_update_progress 35 layout "Preparing install directories" false
   log "Staking out territory on disk..."
@@ -2099,7 +2194,6 @@ install_or_update() {
   CP_STATUS_NOTES_URL="$release_url" \
   CP_STATUS_UPDATE_AVAILABLE="false" \
   write_json_file "$STATUS_FILE"
-  chmod 644 "$STATUS_FILE"
 
   set_update_progress 50 build "Preparing release build" false
   build_release "$release_dir"
@@ -2121,8 +2215,7 @@ install_or_update() {
     CP_STATUS_NOTES_URL="$release_url" \
     CP_STATUS_UPDATE_AVAILABLE="true" \
     write_json_file "$STATUS_FILE"
-    chmod 644 "$STATUS_FILE"
-    finish_update_progress failed "Deployment failed; previous release restored" rollback_complete
+      finish_update_progress failed "Deployment failed; previous release restored" rollback_complete
     die "Deployment failed and rollback was applied."
   fi
 
@@ -2133,10 +2226,10 @@ install_or_update() {
   finish_update_progress succeeded "Update installed successfully" installed
 
   ok "CarbonPanel ${ref} is live! (${commit:0:8})"
-  if [[ -f "$SHARED_DIR/first-install.txt" && "$install_mode" == "install" ]]; then
+  if [[ -f "$CONFIG_DIR/first-install.txt" && "$install_mode" == "install" ]]; then
     printf "\n"
     printf "  ${GREEN}${BOLD}🎉  You're in!${NC}\n"
-    note "Credentials → ${BOLD}${SHARED_DIR}/first-install.txt${NC}"
+    note "Credentials → ${BOLD}${CONFIG_DIR}/first-install.txt${NC}"
     note "Panel       → ${BOLD}https://your-server-ip:${APP_PORT}${NC}"
     note "Your browser will warn about the self-signed cert — click through it"
     printf "\n"
@@ -2269,6 +2362,12 @@ fix_carbonpanel() {
   fi
 
   local fixed=0
+  ensure_layout
+  ensure_backend_env
+  ensure_jobs_account
+  run_silent python3 -I "$CURRENT_LINK/scripts/migrate-cron.py" "$SERVICE_USER"
+  write_backend_service
+  service_command daemon-reload
 
   printf "\n"
   printf "  ${CYAN}${BOLD}⚡  CarbonPanel fix${NC}  ${DIM}— repairing common issues${NC}\n"
@@ -2311,8 +2410,8 @@ fix_carbonpanel() {
 
   # ── Shared directory ownership ────────────────────────────────────────────
   log "Checking shared directory ownership..."
-  if [[ "$(stat -c '%U:%G' "$SHARED_DIR")" != "${SERVICE_USER}:${SERVICE_GROUP}" ]]; then
-    chown "$SERVICE_USER:$SERVICE_GROUP" "$SHARED_DIR"
+  if [[ "$(stat -c '%U:%G:%a' "$SHARED_DIR")" != "root:${SERVICE_GROUP}:1770" ]]; then
+    ensure_layout
     ok "Fixed ownership of ${BOLD}${SHARED_DIR}${NC}"
     fixed=1
   else

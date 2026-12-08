@@ -3,11 +3,17 @@ import os
 from types import SimpleNamespace
 
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from app.api.files import router
 from app.core.dependencies import get_current_user
 from app.services import file_browser as browser
+
+
+@pytest.fixture(autouse=True)
+def content_root(tmp_path, monkeypatch):
+    monkeypatch.setattr(browser.settings, "file_browser_roots", [str(tmp_path)])
 
 
 def client_app(auth=True):
@@ -46,6 +52,24 @@ def test_authenticated_read_only_surface(tmp_path):
     assert request("DELETE", "/files/content").status_code == 405
     assert request("POST", "/files").status_code == 405
     assert request("PUT", "/files/content").status_code == 405
+
+
+def test_content_root_excludes_database_and_unconfigured_directories(tmp_path, monkeypatch):
+    media = tmp_path / "media"
+    media.mkdir()
+    db = media / "panel.sqlite"
+    db.touch()
+    sidecar = media / "panel.sqlite-wal"
+    sidecar.touch()
+    private = tmp_path / "private.txt"
+    private.touch()
+    (media / "link.txt").symlink_to(private)
+    monkeypatch.setattr(browser.settings, "file_browser_roots", [str(media)])
+    monkeypatch.setattr(browser.settings, "database_url", f"sqlite+aiosqlite:///{db}")
+    assert [entry["path"] for entry in browser.list_directory("/")["entries"]] == [str(media)]
+    assert browser.list_directory(str(media))["entries"] == []
+    for path in (db, sidecar, private, media / "link.txt"):
+        assert request("GET", "/files/content", params={"path": str(path)}).status_code == 403
 
 
 def test_listing_sort_pagination_symlinks_and_specials(tmp_path):

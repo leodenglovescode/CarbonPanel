@@ -9,7 +9,6 @@ from app.core.dependencies import (
     clear_auth_cookie,
     current_token_jti,
     get_current_user,
-    invalidate_jti,
     set_auth_cookie,
 )
 from app.database import get_db
@@ -49,20 +48,24 @@ async def login(
     db: AsyncSession = Depends(get_db),
 ):
     ip = _get_ip(request)
-    _check_banned(ip, request_data.username)
+    _check_banned(ip)
+    if not brute_force.admit("password", ip, per_ip=20, total=240):
+        raise HTTPException(
+            status_code=429, detail="Too many login requests", headers={"Retry-After": "60"},
+        )
     ua = request.headers.get("user-agent")
     device_id = request.headers.get("x-device-id")
     try:
         result = await auth_service.login(
             request_data, db, ip_address=ip, user_agent=ua, device_id=device_id
         )
-        brute_force.record_success(ip, request_data.username)
         if isinstance(result, TOTPRequiredResponse):
             return result
+        brute_force.record_success(ip)
         set_auth_cookie(response, result)
         return SuccessResponse()
     except ValueError as exc:
-        brute_force.record_failure(ip, request_data.username)
+        brute_force.record_failure(ip)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail=str(exc),
@@ -78,6 +81,10 @@ async def login_totp(
 ):
     ip = _get_ip(request)
     _check_banned(ip)
+    if not brute_force.admit("totp", ip, per_ip=20, total=240):
+        raise HTTPException(
+            status_code=429, detail="Too many verification requests", headers={"Retry-After": "60"},
+        )
     ua = request.headers.get("user-agent")
     device_id = request.headers.get("x-device-id")
     try:
@@ -137,6 +144,5 @@ async def logout(
         if device:
             device.revoked = True
             await db.commit()
-        invalidate_jti(jti)
     clear_auth_cookie(response)
     return SuccessResponse()

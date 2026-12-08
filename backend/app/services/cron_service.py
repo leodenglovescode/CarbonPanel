@@ -7,12 +7,9 @@ from urllib.parse import quote, unquote
 
 from pydantic import BaseModel
 
-# Jobs created through the panel are written into the CarbonPanel service
-# account's own crontab (no root/sudo needed — every user can manage their
-# own crontab) and tagged with a comment line carrying an id + label, so
-# they can be listed/edited/deleted without a separate DB table. The
-# crontab itself stays the single source of truth — nothing to drift out
-# of sync with a manually-edited crontab the way a DB mirror could.
+# The installer grants only these crontab operations as the isolated jobs account.
+_CRONTAB = ("/usr/bin/sudo", "-n", "-u", "carbonpanel-jobs", "--", "/usr/bin/crontab")
+
 _JOB_TAG = re.compile(r"^#\s*carbonpanel-job\s+id=(\S+)\s+label=(.*)$")
 _JOB_TAG_PREFIX = re.compile(r"^#\s*carbonpanel-job\s+id=")
 _SCHEDULE_ENTRY = re.compile(r"^(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(\S+)\s+(.+)$")
@@ -64,19 +61,22 @@ def _clean_single_line(value: str, max_len: int) -> str:
 
 async def _read_raw_crontab() -> str:
     proc = await asyncio.create_subprocess_exec(
-        "crontab", "-l",
+        *_CRONTAB, "-l",
+        env={"PATH": "/usr/bin:/bin", "LC_ALL": "C"},
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    stdout, _ = await proc.communicate()
+    stdout, stderr = await proc.communicate()
     if proc.returncode != 0:
-        return ""  # no crontab for this user yet — not an error
+        if proc.returncode == 1 and stderr.decode().strip() == "no crontab for carbonpanel-jobs":
+            return ""
+        raise RuntimeError(stderr.decode(errors="replace").strip() or "Cannot read job crontab")
     return stdout.decode(errors="replace")
 
 
 async def _write_raw_crontab(text: str) -> None:
     proc = await asyncio.create_subprocess_exec(
-        "crontab", "-",
+        *_CRONTAB, "-",
         stdin=asyncio.subprocess.PIPE,
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,

@@ -45,7 +45,7 @@ def create_access_token(
     # authentication tokens retain their normal expiry.
     if not non_expiring:
         payload["exp"] = datetime.now(timezone.utc) + timedelta(minutes=expires_minutes)
-    if scope == "full":
+    if scope in {"full", "totp_only"}:
         payload["jti"] = jti or str(uuid.uuid4())
     return jwt.encode(payload, settings.secret_key, algorithm=settings.algorithm)
 
