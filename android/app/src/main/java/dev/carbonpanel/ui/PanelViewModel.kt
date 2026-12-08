@@ -292,17 +292,17 @@ class PanelViewModel(app: Application) : AndroidViewModel(app) {
         managedCron.applyResult(repo.managedCron())
     }
 
-    fun saveCron(id: String?, label: String, schedule: String, command: String) = withBusy("cron") {
-        val result = if (id == null) repo.createCron(label, schedule, command)
-                     else repo.updateCron(id, label, schedule, command)
+    fun saveCron(id: String?, label: String, schedule: String, command: String, password: String, otp: String?) = withBusy("cron") {
+        val result = if (id == null) repo.createCron(label, schedule, command, password, otp)
+                     else repo.updateCron(id, label, schedule, command, password, otp)
         result.onSuccess { say(if (id == null) "Job created" else "Job updated") }
               .onFailure { say(it.message ?: "Could not save job") }
         managedCron.applyResult(repo.managedCron())
         cronEntries.applyResult(repo.cronEntries())
     }
 
-    fun deleteCron(id: String) = withBusy(id) {
-        repo.deleteCron(id).onFailure { say(it.message ?: "Could not delete job") }
+    fun deleteCron(id: String, password: String, otp: String?) = withBusy(id) {
+        repo.deleteCron(id, password, otp).onFailure { say(it.message ?: "Could not delete job") }
         managedCron.applyResult(repo.managedCron())
         cronEntries.applyResult(repo.cronEntries())
     }

@@ -4,6 +4,8 @@ from contextlib import asynccontextmanager
 
 import cbor2
 import httpx
+import time
+
 import pyotp
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -284,7 +286,7 @@ async def enroll(client, secret):
         "/auth/login/totp",
         json={
             "session_token": result.json()["session_token"],
-            "totp_code": pyotp.TOTP(secret).now(),
+            "totp_code": pyotp.TOTP(secret).at(time.time(), -1),
         },
     )
     assert result.status_code == 200, result.text
@@ -358,7 +360,7 @@ async def test_passkey_enrollment_login_replay_and_removal():
             f"/auth/passkey/credentials/{credential_id}",
             json={
                 "current_password": "test-password",
-                "current_totp_code": pyotp.TOTP(secret).now(),
+                "current_totp_code": pyotp.TOTP(secret).at(time.time(), 1),
             },
         )
         assert removed.status_code == 200

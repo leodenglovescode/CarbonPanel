@@ -4,7 +4,7 @@ import os
 
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
-from app.core.dependencies import authenticate_ws, is_allowed_ws_origin, is_jti_revoked
+from app.core.dependencies import authenticate_ws, is_allowed_ws_origin, run_websocket_stream
 
 router = APIRouter(tags=["websocket"])
 
@@ -44,11 +44,14 @@ async def logs_ws(ws: WebSocket, source: str = "journalctl"):
     # authenticate_ws enforces device revocation; the hand-rolled decode this
     # replaced checked only signature and scope, so a revoked session kept
     # streaming /var/log/auth.log until its token expired.
-    jti = await authenticate_ws(ws)
-    if jti is None:
+    session = await authenticate_ws(ws)
+    if session is None:
         await ws.close(code=4001)
         return
+    await run_websocket_stream(ws, session, _stream_logs(ws, source))
 
+
+async def _stream_logs(ws: WebSocket, source: str) -> None:
     cmd = _resolve_source(source)
     if cmd is None:
         await ws.accept()
@@ -75,8 +78,6 @@ async def logs_ws(ws: WebSocket, source: str = "journalctl"):
     async def read_lines() -> None:
         assert proc.stdout is not None
         async for raw in proc.stdout:
-            if is_jti_revoked(jti):
-                return
             try:
                 await ws.send_json({
                     "type": "line", "text": raw.decode(errors="replace").rstrip("\n"),
@@ -92,7 +93,7 @@ async def logs_ws(ws: WebSocket, source: str = "journalctl"):
         return detail.decode(errors="replace").strip()
 
     async def wait_disconnect() -> None:
-        while not is_jti_revoked(jti):
+        while True:
             try:
                 await asyncio.wait_for(ws.receive_text(), timeout=5)
             except TimeoutError:
@@ -106,7 +107,7 @@ async def logs_ws(ws: WebSocket, source: str = "journalctl"):
     async def stream_logs() -> None:
         _, detail = await asyncio.gather(lines, errors)
         await proc.wait()
-        if proc.returncode and not is_jti_revoked(jti):
+        if proc.returncode:
             await send_error(detail or f"{cmd[0]} exited with status {proc.returncode}.")
 
     stream = asyncio.create_task(stream_logs())

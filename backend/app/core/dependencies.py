@@ -1,5 +1,7 @@
+import asyncio
 import time
-from threading import Lock
+from collections.abc import Coroutine
+from dataclasses import dataclass
 from urllib.parse import urlsplit
 
 from fastapi import Depends, HTTPException, Request, Response, WebSocket, status
@@ -8,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core.security import decode_token
-from app.database import get_db
+from app.database import AsyncSessionLocal, get_db
 from app.models.device import Device
 from app.models.user import User
 
@@ -29,13 +31,13 @@ def is_allowed_ws_origin(ws: WebSocket) -> bool:
         return False
     if origin in settings.cors_origins:
         return True
-    parsed = urlsplit(origin)
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         return False
-    forwarded_proto = ws.headers.get("x-forwarded-proto", "")
-    scheme = forwarded_proto.split(",", 1)[0].strip() or (
-        "https" if ws.url.scheme == "wss" else "http"
-    )
+    scheme = "https" if ws.url.scheme == "wss" else "http"
     host = ws.headers.get("host", "")
     return f"{parsed.scheme}://{parsed.netloc}" == f"{scheme}://{host}"
 
@@ -46,7 +48,7 @@ def set_auth_cookie(response: Response, token: str) -> None:
         value=token,
         max_age=settings.access_token_expire_minutes * 60,
         httponly=True,
-        secure=settings.cookie_secure,
+        secure=bool(settings.cookie_secure or settings.tls_cert_file),
         samesite="lax",
         path="/",
     )
@@ -75,15 +77,18 @@ def _extract_token(request: Request) -> str | None:
     return None
 
 
-def current_token_jti(request: Request) -> str | None:
-    """Return the authenticated token id without trusting it for auth decisions."""
+def current_token_claims(request: Request) -> dict:
     token = _extract_token(request)
     if not token:
-        return None
+        return {}
     try:
-        return decode_token(token).get("jti")
+        return decode_token(token)
     except ValueError:
-        return None
+        return {}
+
+
+def current_token_jti(request: Request) -> str | None:
+    return current_token_claims(request).get("jti")
 
 
 def is_allowed_http_origin(request: Request) -> bool:
@@ -94,68 +99,23 @@ def is_allowed_http_origin(request: Request) -> bool:
     if not origin:
         return request.headers.get("sec-fetch-site") == "same-origin"
 
-    parsed = urlsplit(origin)
+    try:
+        parsed = urlsplit(origin)
+    except ValueError:
+        return False
     if parsed.scheme not in {"http", "https"} or not parsed.netloc:
         return False
-    forwarded_proto = request.headers.get("x-forwarded-proto", "")
-    scheme = forwarded_proto.split(",", 1)[0].strip() or request.url.scheme
+    scheme = request.scope.get("scheme", "http")
     host = request.headers.get("host", "")
     return f"{parsed.scheme}://{parsed.netloc}" == f"{scheme}://{host}"
 
 
-# --- Revocation-check cache -------------------------------------------------
-#
-# Native clients poll metrics as fast as every 0.4s, and the jti revocation
-# lookup would otherwise be a DB round-trip on every one of those requests —
-# costing more than collecting the metrics does. Cache the "this jti is not
-# revoked" answer briefly; revoking a device invalidates it immediately via
-# invalidate_jti(), so the only staleness window is for revocations performed
-# out-of-band (direct DB edits), which resolve within the TTL.
-
-_JTI_CACHE_TTL = 30.0  # seconds
-_jti_cache: dict[str, float] = {}  # jti -> checked_at (monotonic)
-_jti_cache_lock = Lock()
-
-
-# Revoked jtis, so already-open WebSockets can be dropped mid-stream. A
-# connect-time check alone would let an existing stream run until its token
-# expired — up to 8 hours of live metrics and /var/log/auth.log for a session
-# the operator believed they had just cut off.
-_revoked_jtis: set[str] = set()
-
-
-def invalidate_jti(jti: str | None) -> None:
-    """Drop a cached revocation result — call when revoking a device."""
-    if not jti:
-        return
-    with _jti_cache_lock:
-        _jti_cache.pop(jti, None)
-        _revoked_jtis.add(jti)
-
-
-def is_jti_revoked(jti: str | None) -> bool:
-    """Cheap in-memory check for long-lived streams to poll between frames."""
-    if not jti:
-        return False
-    with _jti_cache_lock:
-        return jti in _revoked_jtis
-
-
-def _jti_recently_verified(jti: str) -> bool:
-    now = time.monotonic()
-    with _jti_cache_lock:
-        checked_at = _jti_cache.get(jti)
-        return checked_at is not None and now - checked_at < _JTI_CACHE_TTL
-
-
-def _remember_jti(jti: str) -> None:
-    now = time.monotonic()
-    with _jti_cache_lock:
-        # Opportunistic sweep — the keyspace is one entry per active session,
-        # so this stays small without needing an LRU.
-        for k in [k for k, t in _jti_cache.items() if now - t >= _JTI_CACHE_TTL]:
-            del _jti_cache[k]
-        _jti_cache[jti] = now
+async def device_is_active(db: AsyncSession, user_id: str, jti: str) -> bool:
+    return await db.scalar(
+        select(Device.id).join(User, User.id == Device.user_id).where(
+            Device.user_id == user_id, Device.jti == jti, Device.revoked.is_(False)
+        )
+    ) is not None
 
 
 CREDENTIALS_ERROR = HTTPException(
@@ -189,12 +149,8 @@ async def _authenticate(request: Request, db: AsyncSession) -> str:
     jti: str | None = payload.get("jti")
     if not jti:
         raise CREDENTIALS_ERROR
-    if not _jti_recently_verified(jti):
-        result = await db.execute(select(Device).where(Device.jti == jti))
-        device = result.scalar_one_or_none()
-        if device is None or device.revoked:
-            raise CREDENTIALS_ERROR
-        _remember_jti(jti)
+    if not await device_is_active(db, user_id, jti):
+        raise CREDENTIALS_ERROR
 
     return user_id
 
@@ -211,46 +167,63 @@ async def get_current_user(
     return user
 
 
-async def authenticate_ws(ws: WebSocket) -> str | None:
-    """Validate a WebSocket handshake's session cookie.
+@dataclass(frozen=True)
+class WebSocketSession:
+    user_id: str
+    jti: str
+    expires_at: float | None
 
-    Returns the token's jti (or "" when the token predates jti tracking), or
-    None if the connection must be rejected.
+    async def active(self) -> bool:
+        if self.expires_at is not None and time.time() >= self.expires_at:
+            return False
+        async with AsyncSessionLocal() as db:
+            return await device_is_active(db, self.user_id, self.jti)
 
-    Exists because the three WebSocket endpoints each decoded the cookie by
-    hand and checked only the signature and scope — never revocation. Clicking
-    "Revoke" in Settings therefore cut off HTTP within the cache TTL while
-    leaving live metrics and the system log stream open until the token
-    expired. WebSockets need their own entry point because they carry no
-    Request, so the HTTP dependency can't be reused directly.
-    """
-    token = ws.cookies.get(COOKIE_NAME, "")
-    if not token:
-        return None
+
+async def authenticate_ws(ws: WebSocket) -> WebSocketSession | None:
     try:
-        payload = decode_token(token)
+        payload = decode_token(ws.cookies.get(COOKIE_NAME, ""))
     except ValueError:
         return None
-    if payload.get("scope") != "full":
+    user_id, jti = payload.get("sub"), payload.get("jti")
+    if payload.get("scope") != "full" or not user_id or not jti:
         return None
-    if not payload.get("sub"):
-        return None
+    expiry = payload.get("exp")
+    session = WebSocketSession(user_id, jti, float(expiry) if expiry is not None else None)
+    return session if await session.active() else None
 
-    jti: str | None = payload.get("jti")
-    if not jti:
-        return None
-    if is_jti_revoked(jti):
-        return None
-    if not _jti_recently_verified(jti):
-        from app.database import AsyncSessionLocal
 
-        async with AsyncSessionLocal() as db:
-            result = await db.execute(select(Device).where(Device.jti == jti))
-            device = result.scalar_one_or_none()
-            if device is None or device.revoked:
-                return None
-        _remember_jti(jti)
-    return jti
+async def run_websocket_stream(
+    ws: WebSocket, session: WebSocketSession, stream: Coroutine,
+) -> None:
+    async def watch_session() -> None:
+        while True:
+            delay = 5.0
+            if session.expires_at is not None:
+                delay = min(delay, max(0, session.expires_at - time.time()))
+            await asyncio.sleep(delay)
+            if not await session.active():
+                return
+
+    worker = asyncio.create_task(stream)
+    watcher = asyncio.create_task(watch_session())
+    try:
+        done, _ = await asyncio.wait((worker, watcher), return_when=asyncio.FIRST_COMPLETED)
+        if worker in done:
+            await worker
+        else:
+            # Stop writes before closing the connection and running stream cleanup.
+            worker.cancel()
+            await asyncio.gather(worker, return_exceptions=True)
+            try:
+                await ws.close(code=4001)
+            except (RuntimeError, OSError):
+                pass
+            await watcher
+    finally:
+        worker.cancel()
+        watcher.cancel()
+        await asyncio.gather(worker, watcher, return_exceptions=True)
 
 
 async def require_auth(
@@ -259,8 +232,8 @@ async def require_auth(
 ) -> str:
     """Auth check for hot polling endpoints, returning only the user_id.
 
-    Skips the User row fetch entirely. On a warm jti cache this costs zero DB
-    queries, which is what makes 0.4s metrics polling affordable. Use it only
+    Skips the User row fetch entirely. Uses a single database query for the shared
+    session check. Use it only
     where the endpoint genuinely doesn't need the User object — everything
     else should keep using get_current_user.
     """

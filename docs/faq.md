@@ -26,9 +26,7 @@ Opening a server uses the polling interval configured in the app instead.
 
 ## Do I need to pair my phone again periodically?
 
-New Android pairings remain valid until revoked by default. Administrators
-can opt into a time limit with `DEVICE_TOKEN_EXPIRE_DAYS`: `0` disables
-automatic expiry; a positive number sets the lifetime of new pairings in days.
+New Android pairings expire after 90 days by default. Set `DEVICE_TOKEN_EXPIRE_DAYS` to the desired lifetime in days. A value of `0` disables automatic expiry.
 
 Existing tokens keep the expiry they were issued with. Updating the server
 or app does not renew an expired token. Generate a fresh QR in the web panel

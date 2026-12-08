@@ -43,7 +43,7 @@ SERVICE_USER=carbonpanel
 SERVICE_GROUP=carbonpanel
 command_exists() { return 0; }
 chown() { :; }
-''' + script + '\nwrite_sysv_service\n'
+''' + function('load_backend_env') + '\n' + script + '\nwrite_sysv_service\n'
     result = subprocess.run(['bash', '-c', script, 'test', str(tmp_path)], capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     for path in [init, bin_dir / 'carbonpanel-backend']:

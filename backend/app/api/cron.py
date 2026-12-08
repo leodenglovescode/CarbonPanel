@@ -3,8 +3,14 @@ import getpass
 import re
 from pathlib import Path
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core import brute_force
+from app.database import get_db
+from app.schemas.auth import StepUpRequest
+from app.services.auth_service import verify_step_up
 
 from app.core.dependencies import get_current_user
 from app.models.user import User
@@ -104,7 +110,7 @@ async def list_cron_jobs(_: User = Depends(get_current_user)):
     return entries
 
 
-class CronJobIn(BaseModel):
+class CronJobIn(StepUpRequest):
     label: str = ""
     schedule: str
     command: str
@@ -115,8 +121,24 @@ async def list_managed_jobs(_: User = Depends(get_current_user)):
     return await cron_service.list_managed_jobs()
 
 
+async def authorize_write(body: StepUpRequest, request: Request, user: User, db: AsyncSession):
+    ip = request.client.host if request.client else None
+    key = f"cron:{user.id}"
+    if brute_force.is_banned(ip, key):
+        raise HTTPException(429, "Too many failed verification attempts")
+    try:
+        await verify_step_up(db, user, body.current_password, body.current_totp_code)
+    except ValueError as exc:
+        brute_force.record_failure(ip, key)
+        raise HTTPException(403, str(exc))
+    brute_force.record_success(ip, key)
+
+
 @router.post("/managed", response_model=CronJob)
-async def create_managed_job(body: CronJobIn, _: User = Depends(get_current_user)):
+async def create_managed_job(body: CronJobIn, request: Request,
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    await authorize_write(body, request, user, db)
     try:
         return await cron_service.create_job(body.label, body.schedule, body.command)
     except ValueError as e:
@@ -126,7 +148,10 @@ async def create_managed_job(body: CronJobIn, _: User = Depends(get_current_user
 
 
 @router.put("/managed/{job_id}", response_model=CronJob)
-async def update_managed_job(job_id: str, body: CronJobIn, _: User = Depends(get_current_user)):
+async def update_managed_job(job_id: str, body: CronJobIn, request: Request,
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    await authorize_write(body, request, user, db)
     try:
         result = await cron_service.update_job(job_id, body.label, body.schedule, body.command)
     except ValueError as e:
@@ -139,7 +164,10 @@ async def update_managed_job(job_id: str, body: CronJobIn, _: User = Depends(get
 
 
 @router.delete("/managed/{job_id}")
-async def delete_managed_job(job_id: str, _: User = Depends(get_current_user)):
+async def delete_managed_job(job_id: str, body: StepUpRequest, request: Request,
+    user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db),
+):
+    await authorize_write(body, request, user, db)
     try:
         removed = await cron_service.delete_job(job_id)
     except RuntimeError as e:

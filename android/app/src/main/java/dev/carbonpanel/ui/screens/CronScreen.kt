@@ -1,7 +1,5 @@
 package dev.carbonpanel.ui.screens
 
-import dev.carbonpanel.R
-import androidx.compose.ui.res.stringResource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -40,25 +38,19 @@ fun CronScreen(viewModel: PanelViewModel) {
     var creating by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<CronJob?>(null) }
 
-    if (creating || editing != null) {
+    if (creating || editing != null || deleting != null) {
         CronEditor(
-            job = editing,
+            job = editing ?: deleting,
+            deleting = deleting != null,
             saving = "cron" in busy,
-            onSave = { label, schedule, command ->
-                viewModel.saveCron(editing?.id, label, schedule, command)
+            onSave = { label, schedule, command, password, otp ->
+                val removal = deleting
+                if (removal != null) viewModel.deleteCron(removal.id, password, otp)
+                else viewModel.saveCron(editing?.id, label, schedule, command, password, otp)
+                deleting = null
                 creating = false; editing = null
             },
-            onDismiss = { creating = false; editing = null },
-        )
-    }
-
-    deleting?.let { job ->
-        ConfirmDialog(
-            title = "Delete job",
-            body = stringResource(R.string.ui_fmt_delete_job, job.label.ifBlank { job.command }),
-            confirmLabel = "Delete",
-            onConfirm = { viewModel.deleteCron(job.id) },
-            onDismiss = { deleting = null },
+            onDismiss = { creating = false; editing = null; deleting = null },
         )
     }
 
@@ -131,10 +123,13 @@ fun CronScreen(viewModel: PanelViewModel) {
 @Composable
 private fun CronEditor(
     job: CronJob?,
+    deleting: Boolean,
     saving: Boolean,
-    onSave: (String, String, String) -> Unit,
+    onSave: (String, String, String, String, String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    var password by remember { mutableStateOf("") }
+    var otp by remember { mutableStateOf("") }
     var label by remember { mutableStateOf(job?.label ?: "") }
     var schedule by remember { mutableStateOf(job?.schedule ?: "0 * * * *") }
     var command by remember { mutableStateOf(job?.command ?: "") }
@@ -143,41 +138,47 @@ private fun CronEditor(
         onDismissRequest = onDismiss,
         title = {
             Text(
-                if (job == null) "New cron job" else "Edit job",
+                if (deleting) "Delete job" else if (job == null) "New cron job" else "Edit job",
                 style = MaterialTheme.typography.titleMedium,
             )
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedTextField(
-                    value = label,
-                    onValueChange = { label = it },
-                    label = { Text("Label") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = schedule,
-                    onValueChange = { schedule = it },
-                    label = { Text("Schedule") },
-                    supportingText = { Text("min hour dom month dow — e.g. 0 3 * * *") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-                OutlinedTextField(
-                    value = command,
-                    onValueChange = { command = it },
-                    label = { Text("Command") },
-                    minLines = 2,
-                    modifier = Modifier.fillMaxWidth(),
-                )
+                if (deleting) Text(label.ifBlank { command }) else Column {
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        label = { Text("Label") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = schedule,
+                        onValueChange = { schedule = it },
+                        label = { Text("Schedule") },
+                        supportingText = { Text("min hour dom month dow — e.g. 0 3 * * *") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    OutlinedTextField(
+                        value = command,
+                        onValueChange = { command = it },
+                        label = { Text("Command") },
+                        minLines = 2,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                OutlinedTextField(password, { password = it }, label = { Text("Current password") },
+                    singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                OutlinedTextField(otp, { otp = it }, label = { Text("Authenticator code (if enabled)") },
+                    singleLine = true)
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onSave(label, schedule.trim(), command.trim()) },
-                enabled = !saving && schedule.isNotBlank() && command.isNotBlank(),
-            ) { Text(if (saving) "Saving…" else "Save") }
+                onClick = { onSave(label, schedule.trim(), command.trim(), password, otp.ifBlank { null }) },
+                enabled = !saving && password.isNotEmpty() && schedule.isNotBlank() && command.isNotBlank(),
+            ) { Text(if (saving) "Saving…" else if (deleting) "Delete" else "Save") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
         containerColor = MaterialTheme.colorScheme.surface,

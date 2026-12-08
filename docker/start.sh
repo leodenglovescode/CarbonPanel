@@ -4,16 +4,24 @@ set -eu
 APP_PORT="${APP_PORT:-8787}"
 # This legacy entrypoint must sit behind a TLS-terminating proxy.
 # Direct HTTP is intentionally not a supported authentication path.
-export COOKIE_SECURE="${COOKIE_SECURE:-true}"
+export COOKIE_SECURE=true
+: "${CP_TLS_PROXY_IP:?Set CP_TLS_PROXY_IP to the immediate TLS reverse proxy IP}"
+python -c 'import ipaddress, sys; ipaddress.ip_address(sys.argv[1])' "$CP_TLS_PROXY_IP"
 
 cat > /etc/nginx/conf.d/default.conf <<EOF_CONF
-map \$http_x_forwarded_proto \$cp_forwarded_proto {
-    default \$http_x_forwarded_proto;
-    "" \$scheme;
+geo \$cp_trusted_proxy {
+    default 0;
+    $CP_TLS_PROXY_IP 1;
+}
+
+map "\$cp_trusted_proxy:\$http_x_forwarded_proto" \$cp_forwarded_proto {
+    default http;
+    "1:https" https;
 }
 
 server {
     listen ${APP_PORT};
+    if (\$cp_forwarded_proto != https) { return 403; }
     root /usr/share/nginx/html;
     index index.html;
     server_tokens off;
@@ -33,7 +41,7 @@ server {
         proxy_pass http://127.0.0.1:8000;
         proxy_set_header Host \$http_host;
         proxy_set_header X-Real-IP \$remote_addr;
-        proxy_set_header X-Forwarded-For \$proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-For \$http_x_forwarded_for;
         proxy_set_header X-Forwarded-Proto \$cp_forwarded_proto;
     }
 

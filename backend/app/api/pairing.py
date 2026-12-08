@@ -26,17 +26,18 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.core import brute_force, pairing
-from app.core.dependencies import get_current_user
+from app.core.dependencies import current_token_claims, current_token_jti, get_current_user
 from app.core.security import create_access_token
 from app.services.auth_service import verify_step_up
 from app.database import get_db
 from app.models.device import Device
 from app.models.user import User
+from app.schemas.auth import StepUpRequest
 from app.services import network_endpoints
 
 router = APIRouter(prefix="/pairing", tags=["pairing"])
@@ -61,6 +62,7 @@ class StartRequest(BaseModel):
 
 class StartResponse(BaseModel):
     code: str
+    status_id: str
     expires_in: int
     endpoints: list[EndpointOut]
     selected: list[str]
@@ -87,12 +89,7 @@ class ClaimResponse(BaseModel):
 
 
 def _request_scheme(request: Request) -> str:
-    # Behind nginx the socket is plain HTTP; the client-facing scheme only
-    # survives in X-Forwarded-Proto. Getting this wrong bakes http:// URLs
-    # into the QR for a TLS deployment, which then fails to connect.
-    forwarded = request.headers.get("x-forwarded-proto")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
+    # Uvicorn supplies the scheme from the trusted proxy.
     return request.url.scheme
 
 
@@ -114,10 +111,15 @@ def _discover(request: Request) -> list[dict]:
 def _is_https_endpoint(url: str) -> bool:
     if any(ord(char) < 33 for char in url):
         return False
-    parsed = urlsplit(url)
+    try:
+        parsed = urlsplit(url)
+        hostname, port = parsed.hostname, parsed.port
+    except ValueError:
+        return False
     return (
         parsed.scheme == "https"
-        and bool(parsed.hostname)
+        and bool(hostname)
+        and (port is None or port > 0)
         and "@" not in parsed.netloc
         and not parsed.query
         and not parsed.fragment
@@ -151,12 +153,9 @@ def _make_qr_png_b64(payload: str) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-@router.post("/start", response_model=StartResponse)
-async def start_pairing(
-    body: StartRequest,
-    request: Request,
-    user: User = Depends(get_current_user),
-):
+async def _verify_pairing_step_up(
+    db: AsyncSession, request: Request, user: User, body: StartRequest | StepUpRequest,
+) -> None:
     ip = request.client.host if request.client else None
     brute_key = f"pairing-step-up:{user.username}"
     if brute_force.is_banned(ip, brute_key):
@@ -167,14 +166,24 @@ async def start_pairing(
             headers={"Retry-After": str(secs)},
         )
     try:
-        verify_step_up(user, body.current_password, body.current_totp_code)
+        await verify_step_up(db, user, body.current_password, body.current_totp_code)
         brute_force.record_success(ip, brute_key)
     except ValueError as exc:
         brute_force.record_failure(ip, brute_key)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
 
+
+@router.post("/start", response_model=StartResponse)
+async def start_pairing(
+    body: StartRequest,
+    request: Request,
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _verify_pairing_step_up(db, request, user, body)
+
     discovered = [e for e in _discover(request) if _is_https_endpoint(e["url"])]
-    known = [e["url"] for e in discovered]
+    current = f"https://{_request_host(request)}"
 
     if body.endpoints:
         # Allow operator-configured URLs that aren't in the discovered set,
@@ -185,7 +194,7 @@ async def start_pairing(
             if u and u.strip() and _is_https_endpoint(u.strip())
         ]
     else:
-        selected = known
+        selected = [current] if _request_host(request) and _is_https_endpoint(current) else []
 
     if not selected:
         raise HTTPException(
@@ -195,7 +204,19 @@ async def start_pairing(
         )
 
     fingerprint, certificate_names = _certificate_binding()
-    code, expires_in = pairing.generate(user.id, user.username)
+    if any(
+        url != current and (urlsplit(url).hostname or "").lower() not in certificate_names
+        for url in selected
+    ):
+        raise HTTPException(
+            status_code=400,
+            detail="Select the browser address or a host covered by the pairing certificate.",
+        )
+    claims = current_token_claims(request)
+    jti = claims.get("jti")
+    if not jti:
+        raise HTTPException(status_code=401, detail="Valid session required")
+    code, status_id, expires_in = pairing.generate(user.id, jti, claims.get("exp"))
     pinned_hosts = sorted({
         host
         for url in selected
@@ -217,6 +238,7 @@ async def start_pairing(
 
     return StartResponse(
         code=code,
+        status_id=status_id,
         expires_in=expires_in,
         endpoints=[EndpointOut(**e) for e in discovered],
         selected=selected,
@@ -231,7 +253,7 @@ class EndpointsResponse(BaseModel):
     extra: list[str]
 
 
-class EndpointsUpdate(BaseModel):
+class EndpointsUpdate(StepUpRequest):
     extra: list[EndpointUrl] = Field(max_length=20)
 
 
@@ -254,8 +276,10 @@ async def list_endpoints(request: Request, _: User = Depends(get_current_user)):
 async def update_endpoints(
     body: EndpointsUpdate,
     request: Request,
-    _: User = Depends(get_current_user),
+    user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
 ):
+    await _verify_pairing_step_up(db, request, user, body)
     for url in body.extra:
         cleaned = url.strip()
         if cleaned and not _is_https_endpoint(cleaned):
@@ -272,9 +296,9 @@ async def update_endpoints(
     )
 
 
-@router.get("/status/{code}", response_model=StatusResponse)
-async def pairing_status(code: str, user: User = Depends(get_current_user)):
-    state, device_name = pairing.peek(code, user.id)
+@router.get("/status/{status_id}", response_model=StatusResponse)
+async def pairing_status(status_id: str, request: Request, user: User = Depends(get_current_user)):
+    state, device_name = pairing.peek(status_id, user.id, current_token_jti(request))
     return StatusResponse(status=state, device_name=device_name)
 
 
@@ -298,6 +322,11 @@ async def claim_pairing(
             headers={"Retry-After": str(brute_force.retry_after(ip))},
         )
 
+    if not brute_force.admit("pairing-claim", ip, per_ip=20, total=240):
+        raise HTTPException(
+            status_code=429, detail="Too many pairing requests", headers={"Retry-After": "60"},
+        )
+
     pending = pairing.claim(body.code.strip().upper())
     if pending is None:
         brute_force.record_failure(ip)
@@ -305,11 +334,20 @@ async def claim_pairing(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired pairing code",
         )
-    brute_force.record_success(ip)
+    # Serialize with logout, credential recovery, and device rotation.
+    issuer = await db.execute(
+        update(Device).where(
+            Device.jti == pending.jti,
+            Device.user_id == pending.user_id,
+            Device.revoked.is_(False),
+        ).values(last_seen=Device.last_seen)
+    )
+    if issuer.rowcount != 1:
+        raise HTTPException(status_code=400, detail="Invalid or expired pairing code")
 
     result = await db.execute(select(User).where(User.id == pending.user_id))
     user = result.scalar_one_or_none()
-    if not user:
+    if not user or pending.issuer_expired():
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Invalid or expired pairing code",
@@ -342,7 +380,8 @@ async def claim_pairing(
     ))
     await db.commit()
 
-    pairing.mark_claimed(body.code.strip().upper(), device_name)
+    brute_force.record_success(ip)
+    pairing.mark_claimed(pending, device_name)
 
     return ClaimResponse(
         token=token,

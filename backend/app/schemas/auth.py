@@ -43,7 +43,6 @@ class SuccessResponse(BaseModel):
     success: bool = True
 
 
-class ChangeProfileRequest(BaseModel):
-    current_password: str = Field(min_length=1, max_length=1024)
+class ChangeProfileRequest(StepUpRequest):
     new_username: str | None = Field(default=None, min_length=1, max_length=64)
     new_password: str | None = Field(default=None, min_length=8, max_length=72)

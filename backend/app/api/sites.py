@@ -8,7 +8,7 @@ from app.core.dependencies import (
     authenticate_ws,
     get_current_user,
     is_allowed_ws_origin,
-    is_jti_revoked,
+    run_websocket_stream,
 )
 from app.database import get_db
 from app.models.user import User
@@ -304,11 +304,14 @@ async def stream_logs(site_id: str, ws: WebSocket):
         await ws.close(code=4003)
         return
 
-    jti = await authenticate_ws(ws)
-    if jti is None:
+    session = await authenticate_ws(ws)
+    if session is None:
         await ws.close(code=4001)
         return
+    await run_websocket_stream(ws, session, _stream_site_logs(ws, site_id))
 
+
+async def _stream_site_logs(ws: WebSocket, site_id: str) -> None:
     from app.database import AsyncSessionLocal
 
     async with AsyncSessionLocal() as db:
@@ -328,8 +331,6 @@ async def stream_logs(site_id: str, ws: WebSocket):
     await ws.accept()
     try:
         async for line in site_service.tail_log(log_paths[0]):
-            if is_jti_revoked(jti):
-                break
             try:
                 await ws.send_text(json.dumps({"line": line}))
             except WebSocketDisconnect:

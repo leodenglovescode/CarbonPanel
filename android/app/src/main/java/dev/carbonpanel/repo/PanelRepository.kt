@@ -186,11 +186,12 @@ class PanelRepository(private val context: Context) {
 
     suspend fun cronEntries() = call { it.cronEntries() }
     suspend fun managedCron() = call { it.managedCron() }
-    suspend fun createCron(label: String, schedule: String, command: String) =
-        call { it.createCron(CronJobIn(label, schedule, command)) }
-    suspend fun updateCron(id: String, label: String, schedule: String, command: String) =
-        call { it.updateCron(id, CronJobIn(label, schedule, command)) }
-    suspend fun deleteCron(id: String) = call { it.deleteCron(id) }
+    suspend fun createCron(label: String, schedule: String, command: String, password: String, otp: String?) =
+        call { it.createCron(CronJobIn(label, schedule, command, password, otp)) }
+    suspend fun updateCron(id: String, label: String, schedule: String, command: String, password: String, otp: String?) =
+        call { it.updateCron(id, CronJobIn(label, schedule, command, password, otp)) }
+    suspend fun deleteCron(id: String, password: String, otp: String?) =
+        call { it.deleteCron(id, CronVerification(password, otp)) }
 
     // ── apps / ports / processes ───────────────────────────────────────────
 

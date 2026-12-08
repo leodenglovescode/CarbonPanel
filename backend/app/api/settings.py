@@ -1,11 +1,11 @@
 import asyncio
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core import brute_force
-from app.core.dependencies import current_token_jti, get_current_user
+from app.core.dependencies import current_token_jti, get_current_user, set_auth_cookie
 from app.database import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -76,14 +76,25 @@ async def test_proxy_settings(_: User = Depends(get_current_user)):
 async def change_profile(
     request_data: ChangeProfileRequest,
     request: Request,
+    response: Response,
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    ip = request.client.host if request.client else None
+    key = f"profile:{current_user.id}"
+    _check_2fa_banned(ip, key)
     try:
-        await auth_service.change_profile(
-            current_user, request_data, current_token_jti(request), db
+        token = await auth_service.change_profile(
+            current_user, request_data, db,
+            ip_address=ip,
+            user_agent=request.headers.get("user-agent"),
+            device_id=request.headers.get("x-device-id"),
         )
+        if token:
+            set_auth_cookie(response, token)
+        brute_force.record_success(ip, key)
     except ValueError as exc:
+        brute_force.record_failure(ip, key)
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=str(exc),
@@ -101,7 +112,8 @@ async def setup_2fa(
     ip, key = _2fa_brute_force_key(http_request, current_user)
     _check_2fa_banned(ip, key)
     try:
-        auth_service.verify_step_up(
+        await auth_service.verify_step_up(
+            db,
             current_user,
             request_data.current_password,
             request_data.current_totp_code,

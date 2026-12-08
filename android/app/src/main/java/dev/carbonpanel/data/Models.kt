@@ -307,7 +307,11 @@ data class CronJob(
 )
 
 @Serializable
-data class CronJobIn(val label: String = "", val schedule: String, val command: String)
+data class CronJobIn(val label: String = "", val schedule: String, val command: String,
+    val current_password: String, val current_totp_code: String? = null)
+
+@Serializable
+data class CronVerification(val current_password: String, val current_totp_code: String? = null)
 
 // ── Apps / ports ───────────────────────────────────────────────────────────
 

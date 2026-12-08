@@ -89,7 +89,7 @@ async def register_begin(
     key = _management_key(user)
     _check_banned(request, key)
     try:
-        auth_service.verify_step_up(user, body.current_password, body.current_totp_code)
+        await auth_service.verify_step_up(db, user, body.current_password, body.current_totp_code)
         result = await passkey_service.registration_options(request, user, db)
         brute_force.record_success(_ip(request), key)
         return result
@@ -142,7 +142,7 @@ async def delete_credential(
     key = _management_key(user)
     _check_banned(request, key)
     try:
-        auth_service.verify_step_up(user, body.current_password, body.current_totp_code)
+        await auth_service.verify_step_up(db, user, body.current_password, body.current_totp_code)
     except ValueError as exc:
         brute_force.record_failure(_ip(request), key)
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(exc))
@@ -168,6 +168,10 @@ async def login_begin(
     db: AsyncSession = Depends(get_db),
 ):
     _check_banned(request)
+    if not brute_force.admit("passkey-begin", _ip(request), per_ip=12, total=20):
+        raise HTTPException(
+            status_code=429, detail="Too many passkey requests", headers={"Retry-After": "60"},
+        )
     try:
         return await passkey_service.authentication_options(request, db)
     except ValueError as exc:
@@ -182,6 +186,10 @@ async def login_complete(
     db: AsyncSession = Depends(get_db),
 ):
     _check_banned(request)
+    if not brute_force.admit("passkey-complete", _ip(request), per_ip=20, total=240):
+        raise HTTPException(
+            status_code=429, detail="Too many passkey requests", headers={"Retry-After": "60"},
+        )
     try:
         user, _ = await passkey_service.complete_authentication(
             request,

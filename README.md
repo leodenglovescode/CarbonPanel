@@ -54,7 +54,7 @@ System and build dependencies still come from the configured package repositorie
 The latest server source archive and its SHA-256 are available from the
 [server download mirror](https://downloads.carbonpanel.org/panel/index.html).
 
-Initial credentials are saved to `/opt/carbonpanel/shared/first-install.txt`.
+Initial credentials are saved to `/opt/carbonpanel/config/first-install.txt`.
 On first login, set a new password and optionally enable two-factor authentication.
 
 The installer enables HTTPS with a self-signed certificate. For a publicly
@@ -65,8 +65,7 @@ available when passkeys cannot be used.
 
 CarbonPanel manages the host it runs on, including services, processes, disks,
 and nginx sites. The native installer is the supported deployment method.
-The retained `docker/` nginx snippets are legacy integration helpers, not a
-standalone deployment.
+The legacy `docker/start.sh` entrypoint requires `CP_TLS_PROXY_IP` for the immediate trusted TLS reverse proxy. Keep the inner listener private and configure the proxy to overwrite the forwarded protocol and client IP headers.
 
 ## Features
 
@@ -84,11 +83,13 @@ Settings are grouped into General, Appearance, Notifications, Account & security
 and Server, with search across all groups. Automatic placement is under
 **Settings → General → Dashboard layout**.
 
-The file browser uses the CarbonPanel service account's filesystem permissions.
+The file browser starts with no browsable directories. Set `FILE_BROWSER_ROOTS` in the backend environment to a JSON array of absolute content directories, such as `["/srv/media"]`, then restart the backend. The CarbonPanel service account also needs read access to those directories.
 Images, audio, and video preview where supported by the client; Markdown and code
 files have formatted previews. Text previews are limited to 1 MiB, while larger
 files can still be downloaded. See the [file browser details](docs/file-browser-ux.md)
 and [NAS compatibility guide](docs/NAS.md) for capabilities and limitations.
+
+Managed cron jobs run as the isolated `carbonpanel-jobs` user. Creation, edits, and deletion require the current password and a fresh authenticator code when 2FA is enabled. Upgrades move tagged jobs into the dedicated crontab. Commands that need access to application data must have appropriate permissions for that account. Existing untagged crontab entries stay with their original user.
 
 ## Android app
 
@@ -100,9 +101,7 @@ also provides the latest signed APK, source archive, and checksums.
 To connect, open **Settings → Account & security → Paired Devices** in the web
 panel and scan the pairing QR code with the Android app. Pairing supports
 HTTPS endpoints and binds the installer's self-signed certificate to the device.
-Pairings stay valid until revoked in Paired Devices by default. An optional
-`DEVICE_TOKEN_EXPIRE_DAYS` setting can limit new pairings; existing tokens keep
-their original expiry and expired pairings need a fresh QR scan.
+New pairings expire after 90 days by default. Set `DEVICE_TOKEN_EXPIRE_DAYS` to change that lifetime. Existing tokens keep their original expiry. Expired pairings need a fresh QR scan.
 
 The native app supports multiple servers, monitoring widgets, file previews,
 and downloads through Android's save picker. Server backgrounds are shared
@@ -149,7 +148,7 @@ updates clean up their bootstrap clone on exit.
 ## Configuration
 
 Local development reads `backend/.env`; managed installations read
-`/opt/carbonpanel/shared/backend.env`. The installer generates production secrets
+`/opt/carbonpanel/config/backend.env`. The installer generates production secrets
 and initial credentials.
 
 | Variable | Default | Description |
@@ -160,7 +159,7 @@ and initial credentials.
 | `APP_PORT` | `8787` | Installer setting for the nginx HTTPS port |
 | `COOKIE_SECURE` | `true` (installer), `false` (development) | Require HTTPS for session cookies |
 | `TLS_CERT_FILE` | Unset in development | PEM certificate used to bind Android pairing to the server's TLS certificate |
-| `DEVICE_TOKEN_EXPIRE_DAYS` | `0` | Android pairing lifetime: `0` means until revoked; positive values expire new pairings after that many days |
+| `DEVICE_TOKEN_EXPIRE_DAYS` | `90` | Android pairing lifetime: `0` means until revoked; positive values expire new pairings after that many days |
 | `DATABASE_URL` | `sqlite+aiosqlite:///./carbonpanel.db` | Database connection string |
 | `METRICS_INTERVAL_SECONDS` | `2.0` | Metrics collection interval |
 | `PROCESS_LIMIT` | `25` | Maximum processes displayed |

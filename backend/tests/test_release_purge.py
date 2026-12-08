@@ -152,7 +152,7 @@ def test_bootstrap_clone_removed_after_updater_exits(tmp_path, exit_code):
     (bootstrap / 'scripts' / 'install-carbonpanel.sh').write_text(f'exit {exit_code}\n')
     installer = (SCRIPTS / 'install-carbonpanel.sh').read_text()
     function = re.search(r'^bootstrap_installer\(\) \(\n.*?^\)', installer, re.M | re.S)[0]
-    script = function + '\nbootstrap_installer "$1" update master\n'
+    script = function + '\nbootstrap_installer "$1" update master fixture-commit fixture-time branch fixture-url\n'
     result = subprocess.run(['bash', '-eu', '-c', script, 'test', str(bootstrap)],
                             capture_output=True, text=True, timeout=5)
     assert result.returncode == exit_code, result.stderr

@@ -30,18 +30,20 @@ _CODE_LEN = 12
 @dataclass
 class PendingPairing:
     user_id: str
-    username: str
-    created_at: float          # time.monotonic()
+    jti: str
+    status_id: str
+    created_at: float
+    issuer_expires_at: float | None
     claimed: bool = False
     device_name: str | None = None
+
+    def issuer_expired(self) -> bool:
+        return self.issuer_expires_at is not None and time.time() >= self.issuer_expires_at
 
 
 _lock = Lock()
 _pending: dict[str, PendingPairing] = {}
-# Codes claimed recently, kept so the polling browser can render a "Paired ✓"
-# confirmation naming the device, rather than an indistinguishable "expired".
-# Value is (claimed_at_monotonic, device_name).
-_recently_claimed: dict[str, tuple[float, str]] = {}
+_status: dict[str, PendingPairing] = {}
 
 
 def _ttl_seconds() -> float:
@@ -49,80 +51,53 @@ def _ttl_seconds() -> float:
 
 
 def _sweep(now: float) -> None:
-    """Drop expired codes. Must hold _lock."""
     ttl = _ttl_seconds()
-    for code in [c for c, p in _pending.items() if now - p.created_at >= ttl]:
-        del _pending[code]
+    for table in (_pending, _status):
+        for key in [key for key, record in table.items() if now - record.created_at >= ttl]:
+            del table[key]
 
 
-def generate(user_id: str, username: str) -> tuple[str, int]:
-    """Create a pairing code for a signed-in user.
-
-    Returns (code, expires_in_seconds).
-    """
+def generate(
+    user_id: str, jti: str, issuer_expires_at: float | None = None,
+) -> tuple[str, str, int]:
     now = time.monotonic()
     code = "".join(secrets.choice(_ALPHABET) for _ in range(_CODE_LEN))
+    status_id = secrets.token_urlsafe(24)
+    record = PendingPairing(user_id, jti, status_id, now, issuer_expires_at)
     with _lock:
         _sweep(now)
-        _pending[code] = PendingPairing(
-            user_id=user_id,
-            username=username,
-            created_at=now,
-        )
-    return code, int(_ttl_seconds())
+        _pending[code] = record
+        _status[status_id] = record
+    return code, status_id, int(_ttl_seconds())
 
 
 def claim(code: str) -> PendingPairing | None:
-    """Consume a pairing code. Returns the pending record, or None if the code
-    is unknown, already used, or expired.
-
-    The record is removed on success — a code is redeemable exactly once.
-    """
-    now = time.monotonic()
     with _lock:
-        _sweep(now)
-        pending = _pending.get(code)
-        if pending is None or pending.claimed:
+        _sweep(time.monotonic())
+        record = _pending.pop(code, None)
+        if record and record.issuer_expired():
             return None
-        del _pending[code]
-        pending.claimed = True
-        return pending
+        return record
 
 
-def peek(code: str, user_id: str) -> tuple[str, str | None]:
-    """Status of a code for the browser that created it, without consuming it.
-
-    Returns (status, device_name) where status is "pending", "claimed", or
-    "expired". A successfully claimed code is already gone from _pending, so
-    "not found" is disambiguated via the _recently_claimed record.
-    """
-    now = time.monotonic()
+def peek(status_id: str, user_id: str, jti: str | None) -> tuple[str, str | None]:
     with _lock:
-        _sweep(now)
-        pending = _pending.get(code)
-        if pending is None:
-            claimed = _recently_claimed.get(code)
-            if claimed is not None:
-                return "claimed", claimed[1]
+        _sweep(time.monotonic())
+        record = _status.get(status_id)
+        if record is None or record.user_id != user_id or record.jti != jti:
             return "expired", None
-        # Don't let one user poll the status of another user's code.
-        if pending.user_id != user_id:
-            return "expired", None
+        if record.claimed:
+            return "claimed", record.device_name
         return "pending", None
 
 
-def mark_claimed(code: str, device_name: str) -> None:
-    """Record that a code was claimed, so the browser's next poll can confirm it."""
-    now = time.monotonic()
+def mark_claimed(record: PendingPairing, device_name: str) -> None:
     with _lock:
-        ttl = _ttl_seconds()
-        for c in [c for c, (t, _) in _recently_claimed.items() if now - t >= ttl]:
-            del _recently_claimed[c]
-        _recently_claimed[code] = (now, device_name)
+        record.claimed = True
+        record.device_name = device_name
 
 
 def reset() -> None:
-    """Clear all state — for tests."""
     with _lock:
         _pending.clear()
-        _recently_claimed.clear()
+        _status.clear()
