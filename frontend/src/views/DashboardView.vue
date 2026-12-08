@@ -118,7 +118,7 @@ onMounted(async () => {
   try {
     const { data } = await metricsApi.history()
     const points = new Map([...data, ...historyPoints.value].map(point => [point.ts, point]))
-    historyPoints.value = [...points.values()].sort((a, b) => a.ts - b.ts).slice(-300)
+    historyPoints.value = [...points.values()].sort((a, b) => a.ts - b.ts).slice(-301)
   } catch { /* ignore */ }
 })
 
@@ -134,7 +134,7 @@ watch(() => metrics.latest, snapshot => {
       ? snapshot.gpu.devices[0].utilization_percent
       : null,
   })
-  if (history.length > 300) history.shift()
+  if (history.length > 301) history.shift()
 }, { immediate: true })
 
 function onSortChange(sort: 'cpu' | 'memory') {
