@@ -1,0 +1,44 @@
+name: Bug report
+description: Report a problem with the web panel, Android app, or installer.
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Use the [security policy](https://github.com/leodenglovescode/CarbonPanel/security/policy) for suspected vulnerabilities.
+  - type: dropdown
+    id: component
+    attributes:
+      label: Affected component
+      options:
+        - Web panel or backend
+        - Android app
+        - Installer or updater
+        - Other or unsure
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: CarbonPanel version
+      description: Supply the release version or commit. For Android issues, include both the app and server versions if available.
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: Include the server distro and version, plus the browser or Android version if relevant.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Steps to reproduce
+      description: Describe what you did, what you expected, and what happened.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs or screenshots
+      description: Share relevant excerpts or screenshots. Remove passwords, tokens, pairing QR codes, private addresses, and personal information before posting.

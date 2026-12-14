@@ -182,6 +182,11 @@ use HTTPS.
 
 Other commands: `make backend`, `make frontend`, `make lint`.
 
+## Contributing
+
+- [Contributor guide](CONTRIBUTING.md) for local checks and pull requests.
+- [Security policy](SECURITY.md) for private vulnerability reports.
+
 ## FAQ
 
 See the [frequently asked questions](docs/faq.md) for Android pairing, server
