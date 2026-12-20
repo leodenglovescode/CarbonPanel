@@ -17,6 +17,10 @@ Monitor CPU, memory, GPU, disks, network traffic, and processes from a web
 browser or the native Android app. Manage services and sites, browse files,
 and install panel updates from the web interface.
 
+## Quick links
+
+[Install](#install) · [Website](https://carbonpanel.org/) · [Downloads](https://downloads.carbonpanel.org/) · [Releases](https://github.com/leodenglovescode/CarbonPanel/releases) · [FAQ](#faq) · [Discord](https://discord.gg/bM82ChBSqp) · [Report a bug](https://github.com/leodenglovescode/CarbonPanel/issues)
+
 [<img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="80">](https://f-droid.org/packages/dev.carbonpanel/)
 
 ![CarbonPanel demo dashboard with fictional server data and placeholder quick links](assets/screenshots/carbonpanel-web-demo.png)
