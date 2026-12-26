@@ -68,7 +68,8 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { postLoginDestination } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { useBackgroundStore } from '@/stores/background'
 import { authApi, passkeysApi } from '@/api'
@@ -81,6 +82,7 @@ const { t } = useLocaleStore()
 
 
 const router = useRouter()
+const route = useRoute()
 const auth = useAuthStore()
 const bg = useBackgroundStore()
 
@@ -108,6 +110,11 @@ watch(totpCode, (value) => {
   if (digits.length === 6 && !loading.value) void handleTotp()
 })
 
+async function finishSignIn() {
+  await auth.loadUser()
+  if (auth.isAuthenticated) await router.replace(postLoginDestination(route.query.redirect))
+}
+
 async function handleLogin() {
   error.value = ''
   loading.value = true
@@ -117,8 +124,7 @@ async function handleLogin() {
       sessionToken.value = res.data.session_token!
       step.value = 2
     } else {
-      await auth.loadUser()
-      router.push('/')
+      await finishSignIn()
     }
   } catch (e: any) {
     error.value = e.response?.data?.detail || t('ui.login_failed')
@@ -133,8 +139,7 @@ async function handleTotp() {
   loading.value = true
   try {
     await authApi.loginTotp(sessionToken.value, totpCode.value)
-    await auth.loadUser()
-    router.push('/')
+    await finishSignIn()
   } catch (e: any) {
     error.value = e.response?.data?.detail || t('ui.invalid_code')
     totpCode.value = ''
@@ -151,8 +156,7 @@ async function handlePasskeyLogin() {
     const { data } = await passkeysApi.loginBegin()
     const credential = await getPasskey(data.public_key)
     await passkeysApi.loginComplete(data.challenge_id, credential)
-    await auth.loadUser()
-    router.push('/')
+    await finishSignIn()
   } catch (e: any) {
     error.value = e.response?.data?.detail || (
       e.name === 'NotAllowedError'

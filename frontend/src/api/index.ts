@@ -1,6 +1,6 @@
 import axios from 'axios'
 import { useAuthStore } from '@/stores/auth'
-import router from '@/router'
+import router, { loginLocation } from '@/router'
 import type {
   SiteCreate,
   SiteUpdate,
@@ -68,8 +68,9 @@ api.interceptors.response.use(
     if (err.response?.status === 401) {
       const auth = useAuthStore()
       auth.logout()
-      if (router.currentRoute.value.name !== 'login') {
-        router.push({ name: 'login' })
+      const current = router.currentRoute.value
+      if (current.name && !current.meta.public) {
+        router.replace(loginLocation(current.fullPath))
       }
     }
     return Promise.reject(err)

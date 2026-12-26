@@ -1,7 +1,10 @@
 <template>
   <div class="detail-page">
     <div v-if="loading" class="state-msg">{{ t('ui.loading') }}</div>
-    <div v-else-if="!site" class="state-msg error">{{ t('ui.site_not_found') }}</div>
+    <div v-else-if="!site">
+      <router-link to="/sites" class="back-link">{{ t('ui.sites') }}</router-link>
+      <p class="state-msg error" role="alert">{{ loadError }}</p>
+    </div>
 
     <template v-else>
       <!-- Header -->
@@ -73,6 +76,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { isAxiosError } from 'axios'
 import { sitesApi } from '@/api'
 import { useSitesStore } from '@/stores/sites'
 import { useDialogStore } from '@/stores/dialog'
@@ -91,6 +95,7 @@ const dialog = useDialogStore()
 
 const site = ref<SiteResponse | null>(null)
 const loading = ref(true)
+const loadError = ref('')
 const actionLoading = ref<string | null>(null)
 const actionOutput = ref('')
 const activeTab = ref<'logs' | 'config'>('logs')
@@ -102,8 +107,9 @@ async function loadSite() {
   try {
     const res = await sitesApi.get(route.params.id as string)
     site.value = res.data
-  } catch {
+  } catch (error) {
     site.value = null
+    loadError.value = t(isAxiosError(error) && error.response?.status === 404 ? 'ui.site_not_found' : 'ui.failed_to_load_site')
   } finally {
     loading.value = false
   }

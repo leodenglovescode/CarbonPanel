@@ -1,4 +1,16 @@
 <template>
+  <button
+    type="button"
+    class="cp-trigger"
+    :aria-label="t('common.search')"
+    aria-haspopup="dialog"
+    :aria-expanded="open"
+    aria-keyshortcuts="Control+K Meta+K"
+    @click="openPalette"
+  >
+    <FileIcon name="search" />
+    <span>{{ t('common.search') }}</span>
+  </button>
   <Teleport to="body">
     <div v-if="open" class="cp-overlay" @click.self="close">
       <div
@@ -9,18 +21,25 @@
         :aria-label="t('ui.command_palette')"
         @keydown="onPanelKeydown"
       >
-        <input
-          ref="inputEl"
-          v-model="query"
-          class="cp-input"
-          :placeholder="t('ui.search_pages_settings_sites_containers')"
-          role="combobox"
-          aria-autocomplete="list"
-          aria-controls="command-palette-results"
-          :aria-expanded="open"
-          :aria-activedescendant="activeDescendant"
-          @keydown="onKeydown"
-        />
+        <div class="cp-search">
+          <input
+            ref="inputEl"
+            v-model="query"
+            class="cp-input"
+            enterkeyhint="search"
+            :aria-label="t('common.search')"
+            :placeholder="t('ui.search_pages_settings_sites_containers')"
+            role="combobox"
+            aria-autocomplete="list"
+            aria-controls="command-palette-results"
+            :aria-expanded="open"
+            :aria-activedescendant="activeDescendant"
+            @keydown="onKeydown"
+          />
+          <button ref="closeEl" type="button" class="cp-close" :aria-label="t('ui.close_dialog')" @click="close">
+            <FileIcon name="close" />
+          </button>
+        </div>
         <div id="command-palette-results" class="cp-results" role="listbox">
           <template v-for="group in groupedResults" :key="group.label">
             <div class="cp-group-label">{{ group.label }}</div>
@@ -41,7 +60,7 @@
               <span v-if="item.sub" class="cp-item-sub">{{ item.sub }}</span>
             </button>
           </template>
-          <div v-if="!flatResults.length" class="cp-empty">{{ t('ui.no_matches') }}</div>
+          <div v-if="!flatResults.length" class="cp-empty" role="status">{{ t(dynamicLoading ? 'common.loading' : 'ui.no_matches') }}</div>
         </div>
         <div class="cp-footer">
           <span>{{ t('ui.navigate') }}</span><span>{{ t('ui.select') }}</span><span>{{ t('ui.esc_close') }}</span>
@@ -57,6 +76,7 @@ import { useRouter } from 'vue-router'
 import { useLocaleStore } from '@/stores/locale'
 import { useMetricsStore } from '@/stores/metrics'
 import { sitesApi, dockerApi } from '@/api'
+import FileIcon from '@/components/ui/FileIcon.vue'
 
 interface PaletteItem {
   key: string
@@ -74,6 +94,7 @@ const open = ref(false)
 const query = ref('')
 const hoverIndex = ref(0)
 const inputEl = ref<HTMLInputElement | null>(null)
+const closeEl = ref<HTMLButtonElement | null>(null)
 const panelEl = ref<HTMLElement | null>(null)
 let previousFocus: HTMLElement | null = null
 let previousOverflow = ''
@@ -94,7 +115,10 @@ const pages = computed<PaletteItem[]>(() => [
 ].filter(item => item.key !== 'page-/docker' || metrics.dockerAvailable))
 
 function goSettings(id: string) {
-  router.push({ path: '/settings', hash: `#${id}` })
+  const hash = `#${id}`
+  const current = router.currentRoute.value
+  const sameSection = current.path === '/settings' && current.hash === hash
+  router.push({ path: '/settings', hash, force: sameSection, replace: sameSection })
 }
 
 // ponytail: mirrors SettingsView.vue's navSections — keep in sync if sections change there
@@ -120,22 +144,25 @@ const settingsSections = computed<PaletteItem[]>(() => [
 const sites = ref<{ id: string; name: string }[]>([])
 const containers = ref<{ id: string; name: string }[]>([])
 const services = ref<{ service_name: string }[]>([])
-let dynamicLoaded = false
-let dynamicLoading = false
+const dynamicLoading = ref(false)
+let dynamicRequest = 0
 
 async function loadDynamic() {
-  if (dynamicLoaded || dynamicLoading) return
-  dynamicLoading = true
+  const request = ++dynamicRequest
+  dynamicLoading.value = true
+  sites.value = []
+  containers.value = []
+  services.value = []
   const [sitesRes, containersRes, servicesRes] = await Promise.allSettled([
     sitesApi.list(),
     metrics.dockerAvailable ? dockerApi.list() : Promise.resolve({ data: [] }),
     sitesApi.listSystemServices(),
   ])
+  if (request !== dynamicRequest) return
   if (sitesRes.status === 'fulfilled') sites.value = sitesRes.value.data
   if (containersRes.status === 'fulfilled') containers.value = containersRes.value.data
   if (servicesRes.status === 'fulfilled') services.value = servicesRes.value.data
-  dynamicLoaded = [sitesRes, containersRes, servicesRes].every((result) => result.status === 'fulfilled')
-  dynamicLoading = false
+  dynamicLoading.value = false
 }
 
 const dynamicItems = computed<PaletteItem[]>(() => [
@@ -145,23 +172,21 @@ const dynamicItems = computed<PaletteItem[]>(() => [
   })),
   ...(metrics.dockerAvailable ? containers.value : []).map((c): PaletteItem => ({
     key: `container-${c.id}`, label: c.name, sub: t('ui.container'), category: 'Docker',
-    go: () => router.push('/docker'),
+    go: () => router.push({ name: 'docker', query: { container: c.id } }),
   })),
   ...services.value.map((s): PaletteItem => ({
     key: `service-${s.service_name}`, label: s.service_name, sub: t('ui.service'), category: t('nav.systemServices'),
-    go: () => router.push('/system-services'),
+    go: () => router.push({ name: 'system-services', query: { service: s.service_name } }),
   })),
 ])
 
 watch(() => metrics.dockerAvailable, () => {
-  containers.value = []
-  dynamicLoaded = false
   if (open.value) void loadDynamic()
 })
 
 const allItems = computed<PaletteItem[]>(() => [...pages.value, ...settingsSections.value, ...dynamicItems.value])
 
-const flatResults = computed<PaletteItem[]>(() => {
+const matchingItems = computed<PaletteItem[]>(() => {
   const q = query.value.trim().toLowerCase()
   if (!q) return [...pages.value, ...settingsSections.value]
   return allItems.value
@@ -176,12 +201,13 @@ const flatResults = computed<PaletteItem[]>(() => {
 
 const groupedResults = computed(() => {
   const groups = new Map<string, PaletteItem[]>()
-  for (const item of flatResults.value) {
+  for (const item of matchingItems.value) {
     if (!groups.has(item.category)) groups.set(item.category, [])
     groups.get(item.category)!.push(item)
   }
   return Array.from(groups.entries()).map(([label, items]) => ({ label, items }))
 })
+const flatResults = computed(() => groupedResults.value.flatMap(group => group.items))
 
 function flatIndex(item: PaletteItem): number {
   return flatResults.value.findIndex((i) => i.key === item.key)
@@ -196,8 +222,9 @@ function select(item: PaletteItem) {
   close()
 }
 
-async function openPalette() {
-  previousFocus = document.activeElement as HTMLElement | null
+async function openPalette(event?: MouseEvent) {
+  if (open.value) return
+  previousFocus = (event?.currentTarget ?? document.activeElement) as HTMLElement | null
   previousOverflow = document.body.style.overflow
   document.body.style.overflow = 'hidden'
   open.value = true
@@ -217,9 +244,10 @@ async function close() {
 }
 
 function onKeydown(e: KeyboardEvent) {
+  if (e.isComposing) return
   if (e.key === 'ArrowDown') {
     e.preventDefault()
-    hoverIndex.value = Math.min(hoverIndex.value + 1, flatResults.value.length - 1)
+    hoverIndex.value = Math.max(0, Math.min(hoverIndex.value + 1, flatResults.value.length - 1))
   } else if (e.key === 'ArrowUp') {
     e.preventDefault()
     hoverIndex.value = Math.max(hoverIndex.value - 1, 0)
@@ -236,33 +264,27 @@ const activeDescendant = computed(() => {
 })
 
 function onPanelKeydown(event: KeyboardEvent) {
+  if (event.isComposing) return
   if (event.key === 'Escape') {
     event.preventDefault()
     void close()
     return
   }
-  if (event.key !== 'Tab' || !panelEl.value) return
-  const focusable = Array.from(panelEl.value.querySelectorAll<HTMLElement>(
-    'input:not(:disabled), button:not(:disabled), [tabindex]:not([tabindex="-1"])',
-  ))
-  if (!focusable.length) return
-  const first = focusable[0]
-  const last = focusable[focusable.length - 1]
-  if (event.shiftKey && document.activeElement === first) {
+  if (event.key !== 'Tab') return
+  if (event.shiftKey && document.activeElement === inputEl.value) {
     event.preventDefault()
-    last.focus()
-  } else if (!event.shiftKey && document.activeElement === last) {
+    closeEl.value?.focus()
+  } else if (!event.shiftKey && document.activeElement === closeEl.value) {
     event.preventDefault()
-    first.focus()
+    inputEl.value?.focus()
   }
 }
 
 watch(query, () => { hoverIndex.value = 0 })
-watch(hoverIndex, async () => {
-  await nextTick()
+watch(activeDescendant, () => {
   const active = panelEl.value?.querySelector<HTMLElement>('.cp-item.active')
   active?.scrollIntoView({ block: 'nearest' })
-})
+}, { flush: 'post' })
 
 function onGlobalKeydown(e: KeyboardEvent) {
   if (e.key.toLowerCase() === 'k' && (e.metaKey || e.ctrlKey)) {
@@ -275,12 +297,30 @@ function onGlobalKeydown(e: KeyboardEvent) {
 onMounted(() => window.addEventListener('keydown', onGlobalKeydown))
 onUnmounted(() => {
   window.removeEventListener('keydown', onGlobalKeydown)
-  document.body.style.overflow = previousOverflow
-  previousFocus?.focus()
+  if (open.value) document.body.style.overflow = previousOverflow
 })
 </script>
 
 <style scoped>
+.cp-trigger, .cp-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  gap: 6px;
+  color: var(--fg-muted);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color var(--transition), background var(--transition), border-color var(--transition);
+}
+.cp-trigger { min-height: 36px; min-width: 36px; padding: 0 8px; font: 11px var(--font); }
+.cp-close { width: 40px; height: 40px; margin-inline-end: 4px; }
+.cp-trigger:hover, .cp-close:hover { color: var(--fg); background: var(--bg-hover); }
+.cp-trigger:focus-visible, .cp-close:focus-visible { border-color: var(--accent-border); }
+.cp-trigger svg, .cp-close svg { width: 17px; height: 17px; }
+
 .cp-overlay {
   position: fixed;
   inset: 0;
@@ -288,12 +328,12 @@ onUnmounted(() => {
   background: rgba(0, 0, 0, 0.5);
   display: flex;
   justify-content: center;
-  padding-top: 12vh;
+  padding: min(12dvh, 96px) 0 12px;
 }
 
 .cp-panel {
   width: min(560px, 92vw);
-  max-height: 70vh;
+  max-height: 70dvh;
   display: flex;
   flex-direction: column;
   background: color-mix(in srgb, var(--bg-card) 90%, transparent);
@@ -304,12 +344,17 @@ onUnmounted(() => {
   overflow: hidden;
 }
 
+.cp-search {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
 .cp-input {
   width: 100%;
+  min-width: 0;
   padding: 14px 16px;
   background: none;
   border: none;
-  border-bottom: 1px solid var(--border);
   color: var(--fg);
   font-family: var(--font);
   font-size: 14px;
@@ -351,5 +396,17 @@ onUnmounted(() => {
   display: flex; gap: 14px; padding: 8px 14px;
   border-top: 1px solid var(--border);
   font-size: 10px; color: var(--fg-dim);
+}
+
+@media (max-width: 640px) {
+  .cp-trigger { min-width: 40px; min-height: 40px; }
+  .cp-trigger span { display: none; }
+  .cp-overlay { padding-top: 12px; }
+  .cp-input { font-size: 16px; }
+  .cp-item { min-height: 44px; }
+}
+
+@media (pointer: coarse) {
+  .cp-footer { display: none; }
 }
 </style>

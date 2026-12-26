@@ -2,7 +2,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useMetricsStore } from '@/stores/metrics'
 import { useAlertsStore } from '@/stores/alerts'
 import type { MetricsSnapshot } from '@/types/metrics'
-import router from '@/router'
+import router, { loginLocation } from '@/router'
 
 const WS_BASE = import.meta.env.VITE_WS_BASE_URL || ''
 
@@ -47,7 +47,7 @@ function connect() {
         alertsStore.check(snap)
       } else if (data.type === 'error' && data.code === 'auth_failed') {
         auth.logout()
-        router.push('/login')
+        router.replace(loginLocation(router.currentRoute.value.fullPath))
       }
     } catch {
       // ignore parse errors
@@ -61,7 +61,7 @@ function connect() {
     if (stopped) return
     if (event.code === 4001) {
       auth.logout()
-      router.push('/login')
+      router.replace(loginLocation(router.currentRoute.value.fullPath))
       return
     }
     retryTimer = setTimeout(() => {

@@ -1234,7 +1234,7 @@
 
 <script setup lang="ts">
 import { ref, computed, nextTick, onMounted, onUnmounted, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRouter } from 'vue-router'
 import BaseButton from '@/components/ui/BaseButton.vue'
 import BaseInput from '@/components/ui/BaseInput.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -1317,10 +1317,10 @@ async function scrollTo(id: string) {
 }
 
 // Lets the command palette (or any external link) jump straight to a section via #section-id
-const route = useRoute()
-watch(() => route.hash, (hash) => {
-  if (!hash) return
-  nextTick(() => scrollTo(hash.slice(1)))
+const router = useRouter()
+watch(router.currentRoute, (route) => {
+  if (route.name !== 'settings' || !route.hash) return
+  nextTick(() => scrollTo(route.hash.slice(1)))
 }, { immediate: true })
 
 const alertMetrics = computed<Array<{

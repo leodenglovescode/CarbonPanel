@@ -123,7 +123,7 @@
         <p v-if="finishError" class="error-msg">{{ finishError }}</p>
         <div class="step-actions">
           <BaseButton variant="primary" :disabled="finishing" style="width:100%; justify-content:center" @click="finish">
-            {{ finishing ? t('ui.finishing') : t('ui.go_to_dashboard') }}
+            {{ finishing ? t('ui.finishing') : t(destination === '/' ? 'ui.go_to_dashboard' : 'ui.done') }}
           </BaseButton>
         </div>
       </div>
@@ -132,8 +132,9 @@
 </template>
 
 <script setup lang="ts">
-import { ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { postLoginDestination } from '@/router'
 import { useAuthStore } from '@/stores/auth'
 import { authApi, type TOTPSetupResponse } from '@/api'
 import BaseInput from '@/components/ui/BaseInput.vue'
@@ -145,6 +146,8 @@ const { t } = useLocaleStore()
 
 
 const router = useRouter()
+const route = useRoute()
+const destination = computed(() => postLoginDestination(route.query.redirect))
 const auth = useAuthStore()
 
 const STEP_TITLES = ['ui.secure_your_account', 'ui.two_factor_auth', 'ui.all_set'] as const
@@ -246,7 +249,7 @@ async function finish() {
   try {
     const { data } = await authApi.completeOnboarding()
     auth.user = data
-    await router.replace('/')
+    await router.replace(destination.value)
   } catch (e: any) {
     finishError.value = e.response?.data?.detail || t('ui.failed_to_save_changes')
   } finally {

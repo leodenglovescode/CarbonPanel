@@ -1,5 +1,5 @@
 <template>
-  <div class="services-page">
+  <div ref="page" class="services-page">
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('nav.systemServices') }}</h1>
@@ -56,6 +56,7 @@
       </button>
     </div>
 
+    <p v-if="targetService && !loading && !error && activeTab === targetTab && !services.some(svc => svc.service_name === targetService)" class="state-msg muted" role="status">{{ t('ui.no_matches') }}</p>
     <div v-if="loading" class="state-msg">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
     <div v-else-if="services.length === 0" class="state-msg muted">
@@ -66,6 +67,8 @@
       <div
         v-for="svc in services"
         :key="svc.service_name"
+        :id="svc.service_name === targetService ? 'selected-system-service' : undefined"
+        :tabindex="svc.service_name === targetService ? -1 : undefined"
         class="service-card"
         :class="{
           reorderable: activeTab === 'starred' && reorderMode,
@@ -180,7 +183,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { nextTick, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import { sitesApi } from '@/api'
 import { useDialogStore } from '@/stores/dialog'
 import type { SiteAction, SystemServiceResponse } from '@/types/sites'
@@ -208,7 +212,11 @@ const tabs: { key: ServiceTab; label: string }[] = [
   { key: 'all', label: t('ui.all_system_services') },
 ]
 
-const activeTab = ref<ServiceTab>('starred')
+const serviceQuery = useRoute().query.service
+const targetService = typeof serviceQuery === 'string' ? serviceQuery : null
+const targetTab: ServiceTab = targetService ? (unitType(targetService) === 'timer' ? 'timers' : 'all') : 'starred'
+const activeTab = ref<ServiceTab>(targetTab)
+const page = ref<HTMLElement | null>(null)
 const services = ref<SystemServiceResponse[]>([])
 const loading = ref(false)
 const error = ref('')
@@ -468,8 +476,10 @@ function statusClass(state: string) {
   return 'dot-yellow'
 }
 
-onMounted(() => {
-  void loadServices()
+onMounted(async () => {
+  await loadServices()
+  await nextTick()
+  page.value?.querySelector<HTMLElement>('#selected-system-service')?.focus()
 })
 </script>
 

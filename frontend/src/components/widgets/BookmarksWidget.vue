@@ -2,57 +2,69 @@
   <BaseCard>
     <template #header>
       <span class="card-title">{{ t('ui.quick_links') }}</span>
-      <button class="add-btn" @click="openAdd" :title="t('ui.add_bookmark')">+</button>
+      <button ref="addButton" type="button" class="add-btn" :disabled="formOpen" @click="openAdd" :title="t('ui.add_bookmark')" :aria-label="t('ui.add_bookmark')">+</button>
     </template>
 
     <!-- Add / Edit form -->
-    <div v-if="formOpen" class="bm-form" @click.stop>
+    <form v-if="formOpen" class="bm-form" :aria-busy="saving" @submit.prevent="submitForm" @keydown.esc.stop.prevent="closeForm" @click.stop>
       <div class="form-fields">
-        <input v-model="formTitle" :placeholder="t('ui.title')" class="bm-input" @keydown.enter="submitForm" @keydown.escape="closeForm" />
-        <input v-model="formUrl" placeholder="https://…" class="bm-input" @keydown.enter="submitForm" @keydown.escape="closeForm" />
-        <input v-model="formIconUrl" :placeholder="t('ui.icon_url_optional')" class="bm-input" @keydown.escape="closeForm" />
+        <label class="bm-field">
+          {{ t('ui.bookmark_url') }}
+          <input ref="urlInput" v-model="formUrl" :disabled="saving" class="bm-input" inputmode="url" placeholder="https://…" required spellcheck="false" autocapitalize="off" />
+        </label>
+        <label class="bm-field">
+          {{ t('ui.title') }}
+          <input v-model="formTitle" :disabled="saving" class="bm-input" />
+        </label>
+        <label class="bm-field">
+          {{ t('ui.icon_url_optional') }}
+          <input v-model="formIconUrl" :disabled="saving" class="bm-input" inputmode="url" spellcheck="false" autocapitalize="off" />
+        </label>
       </div>
-      <div v-if="formError" class="form-error">{{ formError }}</div>
+      <div v-if="formError" class="form-error" role="alert">{{ formError }}</div>
       <div class="form-row">
-        <button class="fm-cancel" @click="closeForm">{{ t('common.cancel') }}</button>
-        <button class="fm-save" @click="submitForm" :disabled="!formUrl.trim()">
-          {{ editId ? t('common.save') : t('common.add') }}
+        <button type="button" class="fm-cancel" :disabled="saving" @click="closeForm">{{ t('common.cancel') }}</button>
+        <button type="submit" class="fm-save" :disabled="saving || !formUrl.trim()">
+          {{ saving ? t('settings.saving') : editId ? t('common.save') : t('common.add') }}
         </button>
       </div>
-    </div>
+    </form>
 
-    <div v-else-if="!bookmarks.length" class="empty-state">
+    <div v-else-if="!bookmarks.length && !loadError" class="empty-state">
       {{ t('ui.no_links_yet_click') }} <strong>+</strong> {{ t('ui.to_add_one') }}
     </div>
 
     <div v-else class="bm-grid">
       <div v-for="bm in bookmarks" :key="bm.id" class="bm-tile">
-        <a :href="safeHref(bm.url)" target="_blank" rel="noopener noreferrer" class="bm-link" @click.stop>
+        <a :id="`bookmark-${bm.id}`" :href="safeHref(bm.url)" target="_blank" rel="noopener noreferrer" class="bm-link" @click.stop>
           <div class="bm-icon-wrap">
             <img
               v-if="!iconErrors.has(bm.id)"
               class="bm-icon"
               :src="iconSrc(bm)"
-              :alt="bm.title"
+              alt=""
               @error="onIconError($event, bm)"
             />
-            <div v-else class="bm-icon-fallback" :style="{ background: tileColor(bm.title) }">
+            <div v-else class="bm-icon-fallback" :style="{ background: tileColor(bm.title) }" aria-hidden="true">
               {{ bm.title.charAt(0).toUpperCase() }}
             </div>
           </div>
           <span class="bm-label">{{ bm.title }}</span>
         </a>
         <div class="bm-actions">
-          <button class="bm-edit" @click.stop="openEdit(bm)" :title="t('common.edit')">✎</button>
-          <button class="bm-del" @click.stop="deleteBookmark(bm.id)" :title="t('ui.remove')">×</button>
+          <button class="bm-edit" @click.stop="openEdit(bm)" :title="t('common.edit')" :aria-label="`${t('common.edit')} · ${bm.title}`">✎</button>
+          <button class="bm-del" @click.stop="deleteBookmark(bm.id)" :disabled="deleting" :title="t('ui.remove')" :aria-label="`${t('ui.remove')} · ${bm.title}`">×</button>
         </div>
       </div>
     </div>
+    <div v-if="loadError" class="form-error" role="alert">{{ loadError }}</div>
+    <div v-if="deleteError" class="form-error" role="alert">{{ deleteError }}</div>
   </BaseCard>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, nextTick, onMounted } from 'vue'
+import { isAxiosError } from 'axios'
 import BaseCard from '@/components/ui/BaseCard.vue'
 import { bookmarksApi, type BookmarkInfo } from '@/api'
 import { useLocaleStore } from '@/stores/locale'
@@ -64,11 +76,22 @@ const bookmarks = ref<BookmarkInfo[]>([])
 const iconErrors = reactive(new Set<string>())
 
 const formOpen = ref(false)
+const addButton = ref<HTMLButtonElement | null>(null)
+const urlInput = ref<HTMLInputElement | null>(null)
 const editId = ref<string | null>(null)
 const formTitle = ref('')
 const formUrl = ref('')
 const formIconUrl = ref('')
 const formError = ref('')
+const loadError = ref('')
+const deleteError = ref('')
+const saving = ref(false)
+const deleting = ref(false)
+
+function failureMessage(error: unknown, fallback: string) {
+  const detail = isAxiosError(error) ? error.response?.data?.detail : undefined
+  return typeof detail === 'string' && detail.trim() ? detail : fallback
+}
 
 // Bookmark URLs are user-supplied and rendered straight into an <a href>/
 // <img src> — without a scheme allowlist, a "bookmark" of javascript:... or
@@ -90,7 +113,9 @@ onMounted(async () => {
   try {
     const { data } = await bookmarksApi.list()
     bookmarks.value = data
-  } catch { /* silent */ }
+  } catch (error) {
+    loadError.value = failureMessage(error, t('ui.failed_to_load_bookmarks'))
+  }
 })
 
 function faviconUrl(url: string) {
@@ -117,13 +142,19 @@ function tileColor(title: string) {
   return PALETTE[Math.abs(hash) % PALETTE.length]
 }
 
+async function showForm() {
+  formError.value = ''
+  formOpen.value = true
+  await nextTick()
+  urlInput.value?.focus()
+}
+
 function openAdd() {
   editId.value = null
   formTitle.value = ''
   formUrl.value = ''
   formIconUrl.value = ''
-  formError.value = ''
-  formOpen.value = true
+  void showForm()
 }
 
 function openEdit(bm: BookmarkInfo) {
@@ -131,19 +162,24 @@ function openEdit(bm: BookmarkInfo) {
   formTitle.value = bm.title
   formUrl.value = bm.url
   formIconUrl.value = bm.icon_url || ''
-  formError.value = ''
-  formOpen.value = true
+  void showForm()
 }
 
-function closeForm() {
+async function closeForm() {
+  if (saving.value) return
+  const id = editId.value
   formOpen.value = false
   editId.value = null
   formError.value = ''
+  await nextTick()
+  const bookmark = id ? document.getElementById(`bookmark-${id}`) : null
+  const focusTarget = bookmark ?? addButton.value
+  focusTarget?.focus()
 }
 
 async function submitForm() {
   const url = formUrl.value.trim()
-  if (!url) return
+  if (saving.value || !url) return
   if (!isHttpUrl(url)) {
     formError.value = t('ui.url_must_start_with_http_or_https')
     return
@@ -159,6 +195,7 @@ async function submitForm() {
   const sort_order = editId.value
     ? (bookmarks.value.find(b => b.id === editId.value)?.sort_order ?? 0)
     : bookmarks.value.length
+  saving.value = true
   try {
     if (editId.value) {
       const { data } = await bookmarksApi.update(editId.value, { title, url, icon_url, sort_order })
@@ -168,15 +205,31 @@ async function submitForm() {
       const { data } = await bookmarksApi.create({ title, url, icon_url, sort_order })
       bookmarks.value.push(data)
     }
-    closeForm()
-  } catch { /* silent */ }
+  } catch (error) {
+    formError.value = failureMessage(error, t('ui.failed_to_save_changes'))
+  } finally {
+    saving.value = false
+  }
+  if (!formError.value) {
+    await closeForm()
+  } else if (document.activeElement === document.body) {
+    await nextTick()
+    urlInput.value?.focus()
+  }
 }
 
 async function deleteBookmark(id: string) {
+  if (deleting.value) return
+  deleting.value = true
+  deleteError.value = ''
   try {
     await bookmarksApi.delete(id)
     bookmarks.value = bookmarks.value.filter(b => b.id !== id)
-  } catch { /* silent */ }
+  } catch (error) {
+    deleteError.value = failureMessage(error, t('ui.failed_to_remove_bookmark'))
+  } finally {
+    deleting.value = false
+  }
 }
 </script>
 
@@ -279,15 +332,25 @@ async function deleteBookmark(id: string) {
   display: none;
   gap: 2px;
 }
-.bm-tile:hover .bm-actions { display: flex; }
+.bm-tile:hover .bm-actions,
+.bm-tile:focus-within .bm-actions { display: flex; }
+
+@media (any-pointer: coarse) {
+  .bm-actions {
+    display: flex;
+    position: static;
+    justify-content: center;
+    margin-top: 4px;
+  }
+}
 
 .bm-edit, .bm-del {
   background: var(--bg-card);
   border: 1px solid var(--border);
   color: var(--fg-dim);
   font-size: 10px;
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   border-radius: 4px;
   cursor: pointer;
   display: flex;
@@ -303,6 +366,7 @@ async function deleteBookmark(id: string) {
 /* Inline add/edit form */
 .bm-form { display: flex; flex-direction: column; gap: 8px; }
 .form-fields { display: flex; flex-direction: column; gap: 6px; }
+.bm-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--fg-muted); }
 .bm-input {
   background: var(--bg);
   border: 1px solid var(--border);
@@ -334,4 +398,9 @@ async function deleteBookmark(id: string) {
 .fm-save { border-color: var(--accent-border); color: var(--accent); background: var(--accent-dim); }
 .fm-save:hover { filter: brightness(1.1); }
 .fm-save:disabled { opacity: 0.4; cursor: not-allowed; }
+
+@media (pointer: coarse) {
+  .bm-input { min-height: 36px; font-size: 16px; }
+  .fm-cancel, .fm-save { min-height: 36px; }
+}
 </style>

@@ -79,6 +79,21 @@ const router = createRouter({
   ],
 })
 
+export function loginLocation(destination: string) {
+  const target = router.resolve(destination)
+  if (target.name === 'onboarding') destination = postLoginDestination(target.query.redirect)
+  return { name: 'login', query: { redirect: destination } }
+}
+
+export function postLoginDestination(value: unknown): string {
+  if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/'
+  const [path] = value.split(/[?#]/, 1)
+  if (/[\\\u0000-\u001f\u007f]/.test(path)) return '/'
+  const target = router.resolve(value)
+  if (target.meta.public || target.name === 'onboarding') return '/'
+  return target.fullPath
+}
+
 router.beforeEach(async (to) => {
   const auth = useAuthStore()
   // The session lives in an httpOnly cookie the client can't read directly,
@@ -87,20 +102,20 @@ router.beforeEach(async (to) => {
     await auth.loadUser()
   }
   if (!to.meta.public && !auth.isAuthenticated) {
-    return { name: 'login' }
+    return loginLocation(to.fullPath)
   }
   if (to.name === 'login' && auth.isAuthenticated) {
-    return { name: 'dashboard' }
+    return postLoginDestination(to.query.redirect)
   }
   if (
     auth.isAuthenticated &&
     !auth.user?.onboarding_completed &&
     to.name !== 'onboarding'
   ) {
-    return { name: 'onboarding' }
+    return { name: 'onboarding', query: { redirect: to.fullPath } }
   }
   if (to.name === 'onboarding' && auth.user?.onboarding_completed) {
-    return { name: 'dashboard' }
+    return postLoginDestination(to.query.redirect)
   }
 })
 

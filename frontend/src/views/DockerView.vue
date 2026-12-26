@@ -1,5 +1,5 @@
 <template>
-  <div class="docker-page">
+  <div ref="page" class="docker-page">
     <div class="page-header">
       <div>
         <h1 class="page-title">{{ t('docker.title') }}</h1>
@@ -10,12 +10,13 @@
       </button>
     </div>
 
+    <p v-if="targetContainer && !loading && !error && !containers.some(c => c.id === targetContainer)" class="state-msg muted" role="status">{{ t('ui.no_matches') }}</p>
     <div v-if="loading && !containers.length" class="state-msg">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="state-msg error">{{ error }}</div>
     <div v-else-if="!containers.length" class="state-msg muted">{{ t('docker.noDocker') }}</div>
 
     <div v-else class="container-list">
-      <div v-for="c in containers" :key="c.id" class="container-card">
+      <div v-for="c in containers" :key="c.id" :id="c.id === targetContainer ? 'selected-container' : undefined" :tabindex="c.id === targetContainer ? -1 : undefined" class="container-card">
         <div class="card-top">
           <div class="card-info">
             <div class="container-name">{{ c.name }}</div>
@@ -74,8 +75,8 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
+import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useMetricsStore } from '@/stores/metrics'
 import { dockerApi, type ContainerInfo } from '@/api/index'
 import { useLocaleStore } from '@/stores/locale'
@@ -85,6 +86,9 @@ const { t } = useLocaleStore()
 const dialog = useDialogStore()
 const metrics = useMetricsStore()
 const router = useRouter()
+const containerQuery = useRoute().query.container
+const targetContainer = typeof containerQuery === 'string' ? containerQuery : null
+const page = ref<HTMLElement | null>(null)
 
 watch(() => metrics.dockerAvailable, (available) => {
   if (!available) void router.replace('/')
@@ -118,7 +122,7 @@ async function load(showSpinner = true) {
     error.value = e.response?.data?.detail || t('ui.failed_to_load_containers')
   } finally {
     if (showSpinner) loading.value = false
-    if (metrics.dockerAvailable) scheduleRefresh(nextRefresh)
+    if (page.value && metrics.dockerAvailable) scheduleRefresh(nextRefresh)
   }
 }
 
@@ -176,7 +180,11 @@ function fmtMb(mb: number): string {
   return mb.toFixed(0) + ' MB'
 }
 
-onMounted(() => { void load() })
+onMounted(async () => {
+  await load()
+  await nextTick()
+  page.value?.querySelector<HTMLElement>('#selected-container')?.focus()
+})
 onUnmounted(() => {
   if (refreshTimer) clearTimeout(refreshTimer)
 })

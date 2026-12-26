@@ -11,9 +11,12 @@
       <span v-if="system" class="host">{{ system.hostname }}</span>
     </div>
 
-    <div class="header-right" role="status">
-      <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" aria-hidden="true" />
-      <span>{{ connected ? t('common.live') : t('common.metricsReconnecting') }}</span>
+    <div class="header-right">
+      <CommandPalette />
+      <div class="metrics-status" role="status">
+        <span class="ws-dot" :class="connected ? 'ws-on' : 'ws-off'" aria-hidden="true" />
+        <span class="metrics-status-label">{{ connected ? t('common.live') : t('common.metricsReconnecting') }}</span>
+      </div>
     </div>
   </header>
 </template>
@@ -21,6 +24,7 @@
 <script setup lang="ts">
 import type { SystemMetrics } from '@/types/metrics'
 import { useLocaleStore } from '@/stores/locale'
+import CommandPalette from './CommandPalette.vue'
 
 const { t } = useLocaleStore()
 
@@ -53,7 +57,9 @@ defineEmits<{ menu: [] }>()
 }
 
 .header-left { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; color: var(--fg-muted); font-size: 10px; }
+.header-right { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.metrics-status { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--fg-muted); font-size: 10px; }
+.metrics-status-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .menu-btn {
   display: none;

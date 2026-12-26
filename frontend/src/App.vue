@@ -16,7 +16,6 @@
   </router-view>
   <ToastContainer />
   <ConfirmDialog />
-  <CommandPalette v-if="!isPublicRoute" />
 </template>
 
 <script setup lang="ts">
@@ -25,7 +24,6 @@ import { useRoute, useRouter } from 'vue-router'
 import AuthLayout from '@/components/layout/AuthLayout.vue'
 import ToastContainer from '@/components/ui/ToastContainer.vue'
 import ConfirmDialog from '@/components/ui/ConfirmDialog.vue'
-import CommandPalette from '@/components/layout/CommandPalette.vue'
 import { systemApi } from '@/api'
 import { useAuthStore } from '@/stores/auth'
 import { useThemeStore } from '@/stores/theme'

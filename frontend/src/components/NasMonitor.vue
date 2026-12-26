@@ -1,5 +1,5 @@
 <template>
-  <section v-show="!data || hasRaid || hasLvm || channelCount || error" id="nas-monitor" class="nas-monitor" :aria-label="t('ui.nas_storage_overview')">
+  <section v-show="linked || !data || hasRaid || hasLvm || channelCount || error" id="nas-monitor" ref="section" tabindex="-1" class="nas-monitor" :aria-label="t('ui.nas_storage_overview')">
     <header class="overview-header">
       <div>
         <h2>{{ t('ui.storage_overview') }}</h2>
@@ -19,6 +19,9 @@
     <p v-if="error" role="alert" class="notice error-notice">{{ error }}</p>
     <div v-if="!data" class="initial-state" role="status">
       {{ busy ? t('ui.reading_storage_information') : t('ui.storage_information_is_not_available_yet') }}
+    </div>
+    <div v-else-if="!hasRaid && !hasLvm && !channelCount && !error" class="initial-state" role="status">
+      {{ t('ui.no_nas_readings') }}
     </div>
 
     <template v-else>
@@ -117,10 +120,13 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import api from '@/api'
 import { useLocaleStore } from '@/stores/locale'
 
 const { t } = useLocaleStore()
+const linked = useRoute().hash === '#nas-monitor'
+const section = ref<HTMLElement | null>(null)
 
 
 interface RaidArray {
@@ -215,7 +221,11 @@ function arrayHealth(array: RaidArray) {
   if (array.degraded === 0 && ['clean', 'active', 'active-idle', 'read-auto'].includes(array.state ?? '')) return { label: t('ui.healthy'), tone: 'healthy' }
   return { label: array.state ? humanize(array.state) : t('ui.status_unknown'), tone: 'muted' }
 }
-onMounted(() => { refresh(); timer = setInterval(refresh, 30_000) })
+onMounted(() => {
+  if (linked) section.value?.focus()
+  void refresh()
+  timer = setInterval(refresh, 30_000)
+})
 onUnmounted(() => { clearInterval(timer); controller?.abort() })
 </script>
 
